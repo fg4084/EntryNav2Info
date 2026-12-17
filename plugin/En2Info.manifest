@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<plugin>
+	<name>En2Info</name>
+	<type>App</type>
+	<file>{pluginDir}/En2Info</file>
+	<config>
+		<autoStart>yes</autoStart>
+		<dependencies>
+			<pluginAppConnector>
+				<type>Etch</type>
+				<id>213</id>
+				<asyncCallbacks>yes</asyncCallbacks>
+			</pluginAppConnector>
+		</dependencies>
+		<parameters>
+			<DescFile>{pluginDir}/En2Info.xml</DescFile>
+			<TextDBFile>{pluginDir}/En2Info_ALL_Texts.zip</TextDBFile>
+			<ImageDBFile>{pluginDir}/En2Info_ALL_Images.zip</ImageDBFile>
+		</parameters>
+	</config>
+</plugin>

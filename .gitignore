@@ -1,0 +1,5 @@
+*.o
+*.pyc
+__pycache__/
+hud/en2-hud-host
+.DS_Store

@@ -1,0 +1,2 @@
+638c79fedc48e39d79499b3b96c260eea0a81ab4b36ca22cb045012ca015fbc0  en2info-car-zh.tar.gz
+db4907e3b6950151c1bbb938e322d1c7f505f547de36a3f4d72be9b20e28f001  en2info-car-en.tar.gz

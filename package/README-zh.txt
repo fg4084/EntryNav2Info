@@ -1,0 +1,28 @@
+En2Info 车机安装包（默认中文界面）
+==================================
+适用：BMW EntryNav2 / EntryEvo（iDrive ID5，1280×480）
+内容：HMI 插件 En2Info + 全屏 HUD + 中英文字体/背景 + 许可证
+
+安装（需要车机 root SSH）：
+1. 把整个目录传到车机，例如 /tmp/en2info-car-zh。
+2. 以 root 登录车机，进入目录：
+     cd /tmp/en2info-car-zh
+     sh install.sh
+3. 重启车机（HMI）。
+4. 在 iDrive 的媒体菜单中找到 EN2 INFO，进入后选择 Start Info HUD。
+
+说明：
+- HMI 菜单文字保持英文（HMI 文本库只支持 ASCII）；HUD 页面默认中文。
+- 安装脚本会临时把根分区挂为读写，复制完再恢复只读。
+- 没有修改原厂 HMI 二进制、车辆设码或 CarPlay 文件。
+- 中英文界面都已包含。默认语言在 /opt/en2info/lang（内容为 zh 或 en）。
+  也可手动启动测试：/opt/en2info/en2-hud --lang en
+
+卸载：
+  cd /tmp/en2info-car-zh
+  sh uninstall.sh
+然后重启车机。
+
+更完整的说明、原理和已知限制见 GitHub 仓库 README。
+
+许可证：原 En2Info 代码采用 MIT 许可证（见 LICENSE）；字体保留各自许可证（见 licenses/）。

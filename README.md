@@ -59,6 +59,11 @@ Both packages contain both language backgrounds and fonts. The only UI differenc
 
 The HMI menu labels stay English because the HMI text database is ASCII-only. The info page itself is localized.
 
+### Exit HUD
+
+Press the iDrive BACK button. Leaving the `EN2 INFO` state stops the HUD automatically.
+The in-menu `Stop Info HUD` action is a fallback; it is not reachable while the full-screen HUD covers the menu.
+
 ### Language
 
 Edit `/opt/en2info/lang` (`zh` or `en`) and restart the HUD (or reboot the head unit). Both backgrounds are included, so no files need to be copied for a language switch. The HUD also accepts a manual override:
@@ -80,15 +85,14 @@ Then restart the head unit. The uninstaller removes `/opt/hmi/data/ro/Plugins/En
 
 Verified on the test vehicle:
 
+- The `EN2 INFO` row is present in the iDrive Media menu and `Start Info HUD` opens the HUD.
+- Returning to the desktop with the iDrive BACK button removes the HUD again.
+- With CarPlay connected, the HUD displays correctly; CarPlay navigation and music audio continue to work. CarPlay files and settings were not changed.
 - The En2Info plugin auto-loads with the HMI after a reboot, subscribes to the CDS properties and publishes `/tmp/en2info.state`.
-- The HUD was started manually over SSH, displayed live data on the full-screen layer, and exited cleanly. The layer's render order returned to its original state.
-- The original CarPlay process and plugin files were left untouched.
+- A manually started HUD (over SSH) displayed live data on the full-screen layer and exited cleanly. The layer's render order returned to its original state.
 
-Not yet fully validated on the vehicle:
+Remaining validation:
 
-- The actual iDrive menu row, the Start/Stop actions, and stopping the HUD with the iDrive BACK button.
-- Displaying the HUD while CarPlay is connected. The HUD uses the same full-screen layer as other IVI surfaces; CarPlay files and settings are not changed.
-- `driving.speedDisplayed` and `driving.DSCActive` were not delivered while the car was parked. The HUD falls back to actual speed for the "display" line when needed and shows `DSC --` when no DSC value is available.
 - The English page was rendered and checked on the host; only the Chinese page was displayed on the car during testing.
 
 ## Architecture

@@ -59,6 +59,11 @@ En2Info 给 BMW EntryNav2 / EntryEvo（iDrive ID5）车机增加一个全屏车�
 
 HMI 菜单文字保持英文，因为 HMI 文本库只支持 ASCII；信息页面本身支持中英文。
 
+### 退出 HUD
+
+按 iDrive 的 BACK 键。离开 `EN2 INFO` 状态后，HUD 会自动停止。
+菜单里的 `Stop Info HUD` 是备用入口；HUD 全屏覆盖菜单时，这个按钮无法点到。
+
 ### 切换语言
 
 修改 `/opt/en2info/lang`（`zh` 或 `en`），然后重启 HUD（或重启车机）即可。两份背景都已经包含，不需要再复制文件。也可以手动指定：
@@ -80,15 +85,14 @@ sh uninstall.sh
 
 已在测试车上验证：
 
+- iDrive 媒体菜单中出现 `EN2 INFO` 菜单行，`Start Info HUD` 可以打开 HUD。
+- 按 iDrive BACK 返回桌面后，HUD 消失。
+- CarPlay 连接状态下，HUD 显示正常；CarPlay 导航和音乐声音继续正常工作，未改动 CarPlay 文件或设置。
 - 重启 HMI 后 En2Info 插件自动加载，订阅 CDS 属性，并写入 `/tmp/en2info.state`。
-- 通过 SSH 手动启动 HUD，全屏层显示实时数据；退出后该层的 render order 恢复原状。
-- 原 CarPlay 进程和原厂插件文件未被修改。
+- 通过 SSH 手动启动 HUD 时，全屏层显示实时数据；退出后该层的 render order 恢复原状。
 
-尚未在车上完整验证：
+仍需确认：
 
-- iDrive 媒体菜单中实际菜单行、Start/Stop 按钮，以及按 iDrive BACK 退出 HUD。
-- 在 CarPlay 连接状态下显示 HUD 的实际表现。HUD 使用和其他 IVI surface 相同的全屏层，没有改动 CarPlay 文件或设置。
-- 停车状态下 `driving.speedDisplayed` 和 `driving.DSCActive` 没有收到回调；HUD 在“表显”缺失时会回退到实际车速，DSC 缺失时显示 `DSC --`。
 - 英文界面在主机（PC）上完成渲染检查；车上目前只显示过中文界面。
 
 ## 架构

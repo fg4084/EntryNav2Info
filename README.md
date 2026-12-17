@@ -1,12 +1,14 @@
-# En2Info
+# EntryNav2Info
 
 **English** | [中文](README.zh-CN.md)
 
-![En2Info English UI](docs/screenshots/en2info-en.png)
+![EntryNav2Info English UI](docs/screenshots/entrynav2info-en.png)
 
-En2Info adds a full-screen vehicle information center to BMW EntryNav2 / EntryEvo (iDrive ID5) head units. It consists of a small HMI plugin that subscribes to the car's CDS signals and a standalone Wayland HUD that renders a single 1280×480 page in an EVA orange-red style.
+EntryNav2Info adds a full-screen vehicle information center to BMW EntryNav2 / EntryEvo (iDrive ID5) head units. It consists of a small HMI plugin that subscribes to the car's CDS signals and a standalone Wayland HUD that renders a single 1280×480 page in an EVA orange-red style.
 
 The screenshot above uses demo values, not live vehicle data.
+
+> **Naming note:** The public project name is EntryNav2Info. For compatibility with existing car installations, the on-car plugin identifier, install paths, and HMI menu label remain `En2Info`, `/opt/en2info`, and `EN2 INFO`.
 
 ## Features
 
@@ -31,8 +33,8 @@ Tested on a 2017 F33 425i with EntryNav2, iDrive `EntryEvo_ID5_2211_Release`, 12
 
 | Package | Default HUD language |
 |---|---|
-| [en2info-car-en.tar.gz](release/en2info-car-en.tar.gz) | English |
-| [en2info-car-zh.tar.gz](release/en2info-car-zh.tar.gz) | Chinese |
+| [EntryNav2Info-car-en.tar.gz](release/EntryNav2Info-car-en.tar.gz) | English |
+| [EntryNav2Info-car-zh.tar.gz](release/EntryNav2Info-car-zh.tar.gz) | Chinese |
 
 Both packages contain both language backgrounds and fonts. The only UI difference is the default selected by `/opt/en2info/lang`.
 
@@ -41,15 +43,15 @@ Both packages contain both language backgrounds and fonts. The only UI differenc
 1. Copy the package to the head unit (for example to `/tmp`):
 
    ```sh
-   scp en2info-car-en.tar.gz root@<head-unit>:/tmp/
+   scp EntryNav2Info-car-en.tar.gz root@<head-unit>:/tmp/
    ```
 
 2. Log in as root and run the installer:
 
    ```sh
    cd /tmp
-   tar -xzf en2info-car-en.tar.gz
-   cd en2info-car-en
+   tar -xzf EntryNav2Info-car-en.tar.gz
+   cd EntryNav2Info-car-en
    sh install.sh
    ```
 
@@ -76,7 +78,7 @@ Edit `/opt/en2info/lang` (`zh` or `en`) and restart the HUD (or reboot the head 
 ### Uninstall
 
 ```sh
-cd /tmp/en2info-car-en
+cd /tmp/EntryNav2Info-car-en
 sh uninstall.sh
 ```
 
@@ -84,7 +86,7 @@ Then restart the head unit. The uninstaller removes `/opt/hmi/data/ro/Plugins/En
 
 ## Testing status
 
-![En2Info running on the test car (Chinese UI, CarPlay connected)](docs/screenshots/en2info-real-car.jpg)
+![EntryNav2Info running on the test car (Chinese UI, CarPlay connected)](docs/screenshots/entrynav2info-real-car.jpg)
 
 Real-car test: HUD running with live CDS data while CarPlay was connected.
 
@@ -93,7 +95,7 @@ Verified on the test vehicle:
 - The `EN2 INFO` row and the `Start Info HUD` / `Stop Info HUD` actions are present in the iDrive Media menu; Start opens the HUD.
 - Returning to the desktop with the iDrive BACK button removes the HUD again.
 - With CarPlay connected, the HUD displays correctly; CarPlay navigation and music audio continue to work. CarPlay files and settings were not changed.
-- The En2Info plugin auto-loads with the HMI after a reboot, subscribes to the CDS properties and publishes `/tmp/en2info.state`.
+- The EntryNav2Info plugin auto-loads with the HMI after a reboot, subscribes to the CDS properties and publishes `/tmp/en2info.state`.
 - A manually started HUD (over SSH) displayed live data on the full-screen layer and exited cleanly. The layer's render order returned to its original state.
 
 Remaining validation:
@@ -106,7 +108,7 @@ Remaining validation:
 CDS signals
     │
     ▼
-En2Info HMI plugin  (libEn2Info.so)
+EntryNav2Info HMI plugin  (libEn2Info.so)
     │  mmap-friendly binary state
     ▼
 /tmp/en2info.state
@@ -168,5 +170,5 @@ The HUD reads `/tmp/en2info.state` by default. `--lang zh|en` or `/opt/en2info/l
 
 ## License
 
-The original En2Info code is released under the MIT License. See [LICENSE](LICENSE).
+The original EntryNav2Info code is released under the MIT License. See [LICENSE](LICENSE).
 The bundled fonts keep their own licenses (see above).

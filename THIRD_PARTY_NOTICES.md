@@ -1,6 +1,6 @@
 # Third-party notices
 
-The original En2Info code is MIT-licensed; see `LICENSE`. The notices below
+The original EntryNav2Info code is MIT-licensed; see `LICENSE`. The notices below
 cover the bundled third-party font assets.
 
 This project contains the following third-party font assets.

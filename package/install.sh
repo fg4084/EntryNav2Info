@@ -1,6 +1,6 @@
 #!/system/bin/sh
-# En2Info installer. Run as root on the head unit:
-#   cd /tmp/en2info-car-zh && sh install.sh
+# EntryNav2Info installer. Run as root on the head unit:
+#   cd /tmp/EntryNav2Info-car-zh && sh install.sh
 # The root filesystem is remounted read-write for the copy and returned to
 # read-only afterwards. A head-unit reboot is required to load the HMI plugin.
 set -u
@@ -8,19 +8,19 @@ set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 
 if [ "$(id -u)" != "0" ]; then
-    echo "En2Info: please run as root."
+    echo "EntryNav2Info: please run as root."
     exit 1
 fi
 
 if [ ! -d "$HERE/opt/en2info" ] || [ ! -d "$HERE/opt/hmi/data/ro/Plugins/En2Info" ]; then
-    echo "En2Info: package is incomplete (opt/ not found next to install.sh)."
+    echo "EntryNav2Info: package is incomplete (opt/ not found next to install.sh)."
     exit 1
 fi
 
-echo "En2Info: remounting / read-write"
+echo "EntryNav2Info: remounting / read-write"
 if ! mount -o remount,rw /; then
     if ! mount | grep ' on / ' | grep -q '(rw,'; then
-        echo "En2Info: failed to make / read-write."
+        echo "EntryNav2Info: failed to make / read-write."
         exit 1
     fi
 fi
@@ -37,7 +37,7 @@ done < "$LIST"
 rm -f "$LIST"
 
 if [ "$FAIL" != "0" ]; then
-    echo "En2Info: copy failed. / left read-write."
+    echo "EntryNav2Info: copy failed. / left read-write."
     exit 1
 fi
 
@@ -51,6 +51,6 @@ chmod 644 /opt/hmi/data/ro/Plugins/En2Info/En2Info.manifest \
     /opt/hmi/data/ro/Plugins/En2Info/En2Info_ALL_Images.zip
 
 sync
-mount -o remount,ro / || echo "En2Info: warning: could not remount / read-only."
+mount -o remount,ro / || echo "EntryNav2Info: warning: could not remount / read-only."
 
-echo "En2Info installed. Restart the head unit, then open EN2 INFO in the iDrive menu."
+echo "EntryNav2Info installed. Restart the head unit, then open EN2 INFO in the iDrive menu."

@@ -1,2 +1,2 @@
-638c79fedc48e39d79499b3b96c260eea0a81ab4b36ca22cb045012ca015fbc0  en2info-car-zh.tar.gz
-db4907e3b6950151c1bbb938e322d1c7f505f547de36a3f4d72be9b20e28f001  en2info-car-en.tar.gz
+f62f524a3afe1031c814764e1b45d2c3eae6e09766f5966dba5e44a6388880af  EntryNav2Info-car-zh.tar.gz
+ef942f5bbf103544ebee436fe15fedc94959751ad8ec3dda6951e21cf009380f  EntryNav2Info-car-en.tar.gz

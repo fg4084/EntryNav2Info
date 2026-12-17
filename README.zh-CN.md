@@ -1,12 +1,14 @@
-# En2Info
+# EntryNav2Info
 
 [English](README.md) | **中文**
 
-![En2Info 中文界面](docs/screenshots/en2info-zh.png)
+![EntryNav2Info 中文界面](docs/screenshots/entrynav2info-zh.png)
 
-En2Info 给 BMW EntryNav2 / EntryEvo（iDrive ID5）车机增加一个全屏车辆信息中心。它由两部分组成：一个订阅车机 CDS 信号的小型 HMI 插件，以及一个独立的 Wayland HUD，按 EVA 橙红风格渲染单页 1280×480 界面。
+EntryNav2Info 给 BMW EntryNav2 / EntryEvo（iDrive ID5）车机增加一个全屏车辆信息中心。它由两部分组成：一个订阅车机 CDS 信号的小型 HMI 插件，以及一个独立的 Wayland HUD，按 EVA 橙红风格渲染单页 1280×480 界面。
 
 上图使用演示数据，不是实车实时数据。
+
+> **命名说明：** 对外项目名为 EntryNav2Info。为了兼容已安装版本，车机内部插件标识、安装路径和 HMI 菜单名仍保留 `En2Info`、`/opt/en2info` 和 `EN2 INFO`。
 
 ## 功能
 
@@ -31,8 +33,8 @@ En2Info 给 BMW EntryNav2 / EntryEvo（iDrive ID5）车机增加一个全屏车�
 
 | 安装包 | HUD 默认语言 |
 |---|---|
-| [en2info-car-zh.tar.gz](release/en2info-car-zh.tar.gz) | 中文 |
-| [en2info-car-en.tar.gz](release/en2info-car-en.tar.gz) | 英文 |
+| [EntryNav2Info-car-zh.tar.gz](release/EntryNav2Info-car-zh.tar.gz) | 中文 |
+| [EntryNav2Info-car-en.tar.gz](release/EntryNav2Info-car-en.tar.gz) | 英文 |
 
 两个包都包含中英文背景和字体。唯一的界面区别是 `/opt/en2info/lang` 中的默认语言。
 
@@ -41,15 +43,15 @@ En2Info 给 BMW EntryNav2 / EntryEvo（iDrive ID5）车机增加一个全屏车�
 1. 把安装包复制到车机（例如 `/tmp`）：
 
    ```sh
-   scp en2info-car-zh.tar.gz root@<车机地址>:/tmp/
+   scp EntryNav2Info-car-zh.tar.gz root@<车机地址>:/tmp/
    ```
 
 2. 以 root 登录车机并执行安装脚本：
 
    ```sh
    cd /tmp
-   tar -xzf en2info-car-zh.tar.gz
-   cd en2info-car-zh
+   tar -xzf EntryNav2Info-car-zh.tar.gz
+   cd EntryNav2Info-car-zh
    sh install.sh
    ```
 
@@ -75,7 +77,7 @@ HMI 菜单文字保持英文，因为 HMI 文本库只支持 ASCII；信息页�
 ### 卸载
 
 ```sh
-cd /tmp/en2info-car-zh
+cd /tmp/EntryNav2Info-car-zh
 sh uninstall.sh
 ```
 
@@ -83,7 +85,7 @@ sh uninstall.sh
 
 ## 测试状态
 
-![测试车实拍（中文界面、CarPlay 连接中）](docs/screenshots/en2info-real-car.jpg)
+![测试车实拍（中文界面、CarPlay 连接中）](docs/screenshots/entrynav2info-real-car.jpg)
 
 实车测试：连接 CarPlay 的情况下，HUD 用实时 CDS 数据显示。
 
@@ -92,7 +94,7 @@ sh uninstall.sh
 - iDrive 媒体菜单中出现 `EN2 INFO` 菜单行及 `Start Info HUD` / `Stop Info HUD` 按钮；Start 可以打开 HUD。
 - 按 iDrive BACK 返回桌面后，HUD 消失。
 - CarPlay 连接状态下，HUD 显示正常；CarPlay 导航和音乐声音继续正常工作，未改动 CarPlay 文件或设置。
-- 重启 HMI 后 En2Info 插件自动加载，订阅 CDS 属性，并写入 `/tmp/en2info.state`。
+- 重启 HMI 后 EntryNav2Info 插件自动加载，订阅 CDS 属性，并写入 `/tmp/en2info.state`。
 - 通过 SSH 手动启动 HUD 时，全屏层显示实时数据；退出后该层的 render order 恢复原状。
 
 仍需确认：
@@ -105,7 +107,7 @@ sh uninstall.sh
 CDS 信号
     │
     ▼
-En2Info HMI 插件（libEn2Info.so）
+EntryNav2Info HMI 插件（libEn2Info.so）
     │  mmap 友好的二进制状态
     ▼
 /tmp/en2info.state
@@ -167,5 +169,5 @@ HUD 默认读取 `/tmp/en2info.state`；`--lang zh|en` 或 `/opt/en2info/lang` �
 
 ## 许可证
 
-原 En2Info 代码采用 MIT 许可证，见 [LICENSE](LICENSE)。
+原 EntryNav2Info 代码采用 MIT 许可证，见 [LICENSE](LICENSE)。
 字体保留各自的许可证（见上）。

@@ -8,7 +8,7 @@ EntryNav2Info adds a full-screen vehicle information center to BMW EntryNav2 / E
 
 The screenshot above uses demo values, not live vehicle data.
 
-> **Naming note:** The public project name is EntryNav2Info. For compatibility with existing car installations, the on-car plugin identifier, install paths, and HMI menu label remain `En2Info`, `/opt/en2info`, and `EN2 INFO`.
+> **Naming note:** The public project name is EntryNav2Info. For brevity, the on-car components use the shorter internal identifiers `En2Info`, `/opt/en2info`, and `EN2 INFO`.
 
 ## Features
 

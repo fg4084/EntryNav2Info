@@ -17,8 +17,8 @@ Notes:
   package. Chinese is always included as well. The default language is in
   /opt/en2info/lang (zh or en). You can test manually with:
     /opt/en2info/en2-hud --lang zh
-- The in-car menu entry and internal paths remain EN2 INFO and /opt/en2info
-  for compatibility with existing installations.
+- The in-car menu entry and internal paths use the shorter names EN2 INFO
+  and /opt/en2info.
 - The installer remounts / read-write for the copy and returns it to
   read-only afterwards.
 - No original HMI binaries, vehicle coding, or CarPlay files are modified.

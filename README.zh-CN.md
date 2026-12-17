@@ -8,7 +8,7 @@ EntryNav2Info 给 BMW EntryNav2 / EntryEvo（iDrive ID5）车机增加一个全�
 
 上图使用演示数据，不是实车实时数据。
 
-> **命名说明：** 对外项目名为 EntryNav2Info。为了兼容已安装版本，车机内部插件标识、安装路径和 HMI 菜单名仍保留 `En2Info`、`/opt/en2info` 和 `EN2 INFO`。
+> **命名说明：** 对外项目名为 EntryNav2Info。为了简写，车机内部使用 `En2Info`、`/opt/en2info` 和 `EN2 INFO` 等内部标识。
 
 ## 功能
 

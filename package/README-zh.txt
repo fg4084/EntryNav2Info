@@ -17,7 +17,7 @@ EntryNav2Info 车机安装包（默认中文界面）
 - 没有修改原厂 HMI 二进制、车辆设码或 CarPlay 文件。
 - 中英文界面都已包含。默认语言在 /opt/en2info/lang（内容为 zh 或 en）。
   也可手动启动测试：/opt/en2info/en2-hud --lang en
-- 为兼容已安装版本，车机内菜单入口和内部路径仍保留 EN2 INFO / /opt/en2info。
+- 为了简写，车机内菜单入口和内部路径使用 EN2 INFO / /opt/en2info。
 
 卸载：
   cd /tmp/EntryNav2Info-car-zh

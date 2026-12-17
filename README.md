@@ -61,8 +61,9 @@ The HMI menu labels stay English because the HMI text database is ASCII-only. Th
 
 ### Exit HUD
 
-Press the iDrive BACK button. Leaving the `EN2 INFO` state stops the HUD automatically.
-The in-menu `Stop Info HUD` action is a fallback; it is not reachable while the full-screen HUD covers the menu.
+Press the iDrive BACK button. Leaving the `EN2 INFO` state stops the HUD automatically;
+no separate Stop action is needed in normal use. The in-menu `Stop Info HUD` action is a fallback
+and is usually not reachable because the HUD covers the menu.
 
 ### Language
 
@@ -83,9 +84,13 @@ Then restart the head unit. The uninstaller removes `/opt/hmi/data/ro/Plugins/En
 
 ## Testing status
 
+![En2Info running on the test car (Chinese UI, CarPlay connected)](docs/screenshots/en2info-real-car.jpg)
+
+Real-car test: HUD running with live CDS data while CarPlay was connected.
+
 Verified on the test vehicle:
 
-- The `EN2 INFO` row is present in the iDrive Media menu and `Start Info HUD` opens the HUD.
+- The `EN2 INFO` row and the `Start Info HUD` / `Stop Info HUD` actions are present in the iDrive Media menu; Start opens the HUD.
 - Returning to the desktop with the iDrive BACK button removes the HUD again.
 - With CarPlay connected, the HUD displays correctly; CarPlay navigation and music audio continue to work. CarPlay files and settings were not changed.
 - The En2Info plugin auto-loads with the HMI after a reboot, subscribes to the CDS properties and publishes `/tmp/en2info.state`.

@@ -61,8 +61,8 @@ HMI 菜单文字保持英文，因为 HMI 文本库只支持 ASCII；信息页�
 
 ### 退出 HUD
 
-按 iDrive 的 BACK 键。离开 `EN2 INFO` 状态后，HUD 会自动停止。
-菜单里的 `Stop Info HUD` 是备用入口；HUD 全屏覆盖菜单时，这个按钮无法点到。
+按 iDrive 的 BACK 键。离开 `EN2 INFO` 状态后，HUD 会自动停止，正常使用不需要再单独按 Stop。
+菜单里的 `Stop Info HUD` 只是备用入口；HUD 全屏覆盖菜单时，这个按钮通常无法点到。
 
 ### 切换语言
 
@@ -83,9 +83,13 @@ sh uninstall.sh
 
 ## 测试状态
 
+![测试车实拍（中文界面、CarPlay 连接中）](docs/screenshots/en2info-real-car.jpg)
+
+实车测试：连接 CarPlay 的情况下，HUD 用实时 CDS 数据显示。
+
 已在测试车上验证：
 
-- iDrive 媒体菜单中出现 `EN2 INFO` 菜单行，`Start Info HUD` 可以打开 HUD。
+- iDrive 媒体菜单中出现 `EN2 INFO` 菜单行及 `Start Info HUD` / `Stop Info HUD` 按钮；Start 可以打开 HUD。
 - 按 iDrive BACK 返回桌面后，HUD 消失。
 - CarPlay 连接状态下，HUD 显示正常；CarPlay 导航和音乐声音继续正常工作，未改动 CarPlay 文件或设置。
 - 重启 HMI 后 En2Info 插件自动加载，订阅 CDS 属性，并写入 `/tmp/en2info.state`。

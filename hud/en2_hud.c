@@ -12,11 +12,14 @@
  *   en2-hud --demo --dump out.bgra   render one frame offline (BGRA raw), no Wayland
  *   --assets DIR (default /opt/en2info), --state PATH (default /tmp/en2info.state)
  *   --lang zh|en (default: $EN2_LANG, then $ASSETS/lang, then zh)
+ *   --theme orange|green (default: /var/local/data/EntryNav2Info/settings.txt, then orange)
+ *   --settings PATH (persistent settings file), --no-vmost (do not watch OPTION key)
  *   --duration SEC (0 = forever), --surface 0x... --layer 0x...
  */
 
 #define _GNU_SOURCE
 #include "en2_state.h"
+#include "vmost_input.h"
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
@@ -41,18 +44,29 @@
 #include <unistd.h>
 
 /* ------------------------------------------------------------------ colours */
-#define COL_PRIMARY  0xFFFF4A1Au
-#define COL_ORANGE   0xFFFF7A00u
-#define COL_AMBER    0xFFFFB24Au
-#define COL_ALERT    0xFFE60023u
-#define COL_TEXT     0xFFF2F4FFu
-#define COL_TEXT_DIM 0xFFA9A3A0u
-#define COL_TRACK    0xFF2A1412u
-#define COL_LINE     0xFF3A1614u
-#define COL_PILL_BG  0xFF140A0Au
-#define COL_GEAR_FILL 0xFF54140Au
-#define COL_SHIFT_DIM 0xFF703E12u
-#define COL_RED_DIM  0xFF680E18u
+typedef struct {
+    uint32_t primary, orange, amber, alert, text, text_dim, track, line;
+    uint32_t pill_bg, shift_dim, red_dim, target;
+} Palette;
+
+static Palette g_pal = {
+    0xFFFF4A1Au, 0xFFFF7A00u, 0xFFFFB24Au, 0xFFE60023u,
+    0xFFF2F4FFu, 0xFFA9A3A0u, 0xFF2A1412u, 0xFF3A1614u,
+    0xFF140A0Au, 0xFF703E12u, 0xFF680E18u, 0xFFFFB24Au
+};
+
+#define COL_PRIMARY  (g_pal.primary)
+#define COL_ORANGE   (g_pal.orange)
+#define COL_AMBER    (g_pal.amber)
+#define COL_ALERT    (g_pal.alert)
+#define COL_TEXT     (g_pal.text)
+#define COL_TEXT_DIM (g_pal.text_dim)
+#define COL_TRACK    (g_pal.track)
+#define COL_LINE     (g_pal.line)
+#define COL_PILL_BG  (g_pal.pill_bg)
+#define COL_SHIFT_DIM (g_pal.shift_dim)
+#define COL_RED_DIM  (g_pal.red_dim)
+#define COL_TARGET   (g_pal.target)
 
 #define HUD_W 1280
 #define HUD_H 480
@@ -64,7 +78,40 @@ static FT_Face g_face_num = NULL;
 static char g_assets_dir[512] = "/opt/en2info";
 static int g_demo = 0;
 static int g_lang_en = 0;
+static int g_theme_en = 0;
+static int g_use_vmost = 1;
+static const char* g_settings_path = "/var/local/data/EntryNav2Info/settings.txt";
 static volatile sig_atomic_t g_stop = 0;
+
+static void set_theme(int green) {
+    if (green) {
+        g_pal.primary = 0xFF14FF64u;
+        g_pal.orange = 0xFF46FF96u;
+        g_pal.amber = 0xFFA0FFC3u;
+        g_pal.alert = 0xFFFF2D3Cu;
+        g_pal.text = 0xFFE1FFEBu;
+        g_pal.text_dim = 0xFF73B996u;
+        g_pal.track = 0xFF072315u;
+        g_pal.line = 0xFF103E26u;
+        g_pal.pill_bg = 0xFF010D07u;
+        g_pal.shift_dim = 0xFF144828u;
+        g_pal.red_dim = 0xFF3C0E12u;
+        g_pal.target = 0xFFFF2D3Cu;
+    } else {
+        g_pal.primary = 0xFFFF4A1Au;
+        g_pal.orange = 0xFFFF7A00u;
+        g_pal.amber = 0xFFFFB24Au;
+        g_pal.alert = 0xFFE60023u;
+        g_pal.text = 0xFFF2F4FFu;
+        g_pal.text_dim = 0xFFA9A3A0u;
+        g_pal.track = 0xFF2A1412u;
+        g_pal.line = 0xFF3A1614u;
+        g_pal.pill_bg = 0xFF140A0Au;
+        g_pal.shift_dim = 0xFF703E12u;
+        g_pal.red_dim = 0xFF680E18u;
+        g_pal.target = 0xFFFFB24Au;
+    }
+}
 
 static void on_signal(int sig) { (void)sig; g_stop = 1; }
 
@@ -535,7 +582,7 @@ static void draw_g(uint32_t* fb, const En2State* st, const Maxima* m, int x, int
     if (have_total) total = sqrtf(lat * lat + lon * lon);
 
     int cx = x + 104, cy = y + 176, rad = 90;
-    fill_circle(fb, cx, cy, 2, COL_AMBER);
+    fill_circle(fb, cx, cy, 2, COL_TARGET);
     if (have_total) {
         float pl = lat, pn = lon;
         if (pl > 2) pl = 2;
@@ -1174,8 +1221,12 @@ static int load_assets(void) {
     snprintf(path, sizeof path, "%s/en2-num.ttf", g_assets_dir);
     err = FT_New_Face(g_ft, path, 0, &g_face_num);
     if (err != 0) { hlog("cannot load %s (FT error %d)", path, err); return -1; }
-    snprintf(path, sizeof path, "%s/bg_%s.bgra", g_assets_dir, g_lang_en ? "en" : "zh");
-    if (access(path, R_OK) != 0) snprintf(path, sizeof path, "%s/bg.bgra", g_assets_dir);
+    snprintf(path, sizeof path, "%s/bg_%s_%s.bgra", g_assets_dir,
+             g_theme_en ? "green" : "orange", g_lang_en ? "en" : "zh");
+    if (access(path, R_OK) != 0) {
+        snprintf(path, sizeof path, "%s/bg_%s.bgra", g_assets_dir, g_lang_en ? "en" : "zh");
+        if (access(path, R_OK) != 0) snprintf(path, sizeof path, "%s/bg.bgra", g_assets_dir);
+    }
     FILE* f = fopen(path, "rb");
     if (!f) { hlog("cannot open %s", path); return -1; }
     g_bg = (uint32_t*)malloc((size_t)HUD_W * HUD_H * 4);
@@ -1207,6 +1258,28 @@ static void load_lang_config(void) {
     fclose(f);
 }
 
+/* Persistent settings written by the HMI plugin:
+ *   theme=orange|green
+ *   lang=zh|en
+ * Returns -1 when a key is absent. */
+static void read_settings_file(int* theme, int* lang) {
+    *theme = -1;
+    *lang = -1;
+    FILE* f = fopen(g_settings_path, "r");
+    if (!f) return;
+    char line[128];
+    while (fgets(line, sizeof line, f)) {
+        if (strncmp(line, "theme=", 6) == 0) {
+            if (strstr(line, "green")) *theme = 1;
+            else if (strstr(line, "orange")) *theme = 0;
+        } else if (strncmp(line, "lang=", 5) == 0) {
+            if (strstr(line, "en")) *lang = 1;
+            else if (strstr(line, "zh")) *lang = 0;
+        }
+    }
+    fclose(f);
+}
+
 /* clock_gettime is in librt on eglibc 2.15: link -lrt; host has it in libc. */
 
 int main(int argc, char** argv) {
@@ -1217,6 +1290,7 @@ int main(int argc, char** argv) {
     uint32_t surface_id = SURFACE_ID, layer_id = LAYER_ID;
     int duration = 0;
     int lang_choice = -1;
+    int theme_choice = -1;
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--demo")) g_demo = 1;
         else if (!strcmp(argv[i], "--assets") && i + 1 < argc) snprintf(g_assets_dir, sizeof g_assets_dir, "%s", argv[++i]);
@@ -1231,6 +1305,14 @@ int main(int argc, char** argv) {
             else if (!strcmp(l, "zh")) lang_choice = 0;
             else { hlog("unknown language %s", l); return 2; }
         }
+        else if (!strcmp(argv[i], "--theme") && i + 1 < argc) {
+            const char* t = argv[++i];
+            if (!strcmp(t, "green")) theme_choice = 1;
+            else if (!strcmp(t, "orange")) theme_choice = 0;
+            else { hlog("unknown theme %s", t); return 2; }
+        }
+        else if (!strcmp(argv[i], "--settings") && i + 1 < argc) g_settings_path = argv[++i];
+        else if (!strcmp(argv[i], "--no-vmost")) g_use_vmost = 0;
         else { hlog("unknown argument %s", argv[i]); return 2; }
     }
     signal(SIGINT, on_signal);
@@ -1240,6 +1322,8 @@ int main(int argc, char** argv) {
     setenv("XDG_RUNTIME_DIR", "/run/system/0", 0);
     setenv("WAYLAND_DISPLAY", "wayland-0", 0);
 
+    int settings_theme = -1, settings_lang = -1;
+    read_settings_file(&settings_theme, &settings_lang);
     if (lang_choice >= 0) {
         g_lang_en = lang_choice;
     } else {
@@ -1247,10 +1331,17 @@ int main(int argc, char** argv) {
         if (e && *e) {
             if (strncmp(e, "en", 2) == 0) g_lang_en = 1;
             else if (strncmp(e, "zh", 2) == 0) g_lang_en = 0;
+        } else if (settings_lang >= 0) {
+            g_lang_en = settings_lang;
         } else {
             load_lang_config();
         }
     }
+    if (theme_choice >= 0) g_theme_en = theme_choice;
+    else if (settings_theme >= 0) g_theme_en = settings_theme;
+    else g_theme_en = 0;
+    set_theme(g_theme_en);
+    hlog("theme=%s lang=%s", g_theme_en ? "green" : "orange", g_lang_en ? "en" : "zh");
 
     if (load_assets() < 0) return 1;
     state_try_map(state_path);
@@ -1309,6 +1400,7 @@ int main(int argc, char** argv) {
     if (wl_present(&wl, idx) < 0) { hlog("present failed"); return 1; }
     if (ilm_wait_surface(surface_id, &wl, 5000) < 0) { hlog("surface did not appear"); return 1; }
     if (ilm_attach_fullscreen(surface_id, layer_id) < 0) { hlog("LayerManager attach failed"); return 1; }
+    if (g_use_vmost) en2_vmost_start();
     printf("HUD active surface=0x%x layer=0x%x\n", surface_id, layer_id);
     fflush(stdout);
 
@@ -1317,6 +1409,10 @@ int main(int argc, char** argv) {
     while (!g_stop) {
         if (duration > 0 && now_ms() - start >= (long)duration * 1000L) break;
         if (access("/tmp/en2info.stop", F_OK) == 0) break;
+        if (en2_vmost_take_option()) {
+            hlog("OPTIONS pressed; leaving the HUD so the HMI option menu can be used");
+            break;
+        }
         if (!g_demo) {
             if (!have_state) state_try_map(state_path);
             if (have_state) {

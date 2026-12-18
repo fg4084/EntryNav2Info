@@ -15,23 +15,39 @@ XML = """<?xml version="1.0" encoding="UTF-8"?>
     </entryButton>
     <actions>
       <raAction id="2"/>
+      <hmiAction id="7" target="12"/>
       <raAction id="21"/>
       <raAction id="22"/>
+      <raAction id="41"/>
+      <raAction id="42"/>
     </actions>
     <models>
       <textIdModel id="3" textId="1"><synonyms/></textIdModel>
       <textIdModel id="31" textId="10"><synonyms/></textIdModel>
       <textIdModel id="32" textId="11"><synonyms/></textIdModel>
       <imageIdModel id="4" imageId="57001"/>
+      <textIdModel id="70" textId="20"><synonyms/></textIdModel>
+      <textIdModel id="71" textId="21"><synonyms/></textIdModel>
+      <textIdModel id="72" textId="30"><synonyms/></textIdModel>
+      <textIdModel id="73" textId="32"><synonyms/></textIdModel>
     </models>
     <events>
       <focusEvent id="51" target="10"/>
     </events>
     <hmiStates>
       <hmiState id="10" text="EN2 INFO" textModel="3">
+        <optionComponents>
+          <button action="7" id="80" model="70" text="HUD settings"/>
+        </optionComponents>
         <components>
           <button action="21" id="61" model="31" text="Start Info HUD"/>
           <button action="22" id="62" model="32" text="Stop Info HUD"/>
+        </components>
+      </hmiState>
+      <hmiState id="12" parentId="10" text="HUD settings" textModel="71">
+        <components>
+          <button action="41" id="81" model="72" text="Theme: Orange Red"/>
+          <button action="42" id="82" model="73" text="Language: Chinese"/>
         </components>
       </hmiState>
     </hmiStates>
@@ -72,6 +88,12 @@ TEXTS = {
     "1": "EN2 INFO",
     "10": "Start Info HUD",
     "11": "Stop Info HUD",
+    "20": "HUD settings",
+    "21": "HUD settings",
+    "30": "Theme: Orange Red",
+    "31": "Theme: Fighter Green",
+    "32": "Language: Chinese",
+    "33": "Language: English",
 }
 
 

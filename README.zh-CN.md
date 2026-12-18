@@ -2,9 +2,11 @@
 
 [English](README.md) | **中文**
 
-![EntryNav2Info 中文界面](docs/screenshots/entrynav2info-zh.png)
+| EVA 橙红 | 战机荧光绿 |
+|---|---|
+| ![EntryNav2Info 橙红界面](docs/screenshots/entrynav2info-zh.png) | ![EntryNav2Info 战机荧光绿界面](docs/screenshots/entrynav2info-zh-green.png) |
 
-EntryNav2Info 给 BMW EntryNav2 / EntryEvo（iDrive ID5）车机增加一个全屏车辆信息中心。它由两部分组成：一个订阅车机 CDS 信号的小型 HMI 插件，以及一个独立的 Wayland HUD，按 EVA 橙红风格渲染单页 1280×480 界面。
+EntryNav2Info 给 BMW EntryNav2 / EntryEvo（iDrive ID5）车机增加一个全屏车辆信息中心。它由两部分组成：一个订阅车机 CDS 信号的小型 HMI 插件，以及一个独立的 Wayland HUD，渲染单页 1280×480 界面。界面包含 EVA 橙红和战机荧光绿两套配色。
 
 上图使用演示数据，不是实车实时数据。
 
@@ -15,7 +17,9 @@ EntryNav2Info 给 BMW EntryNav2 / EntryEvo（iDrive ID5）车机增加一个全�
 - 1280×480 单页全屏布局，不分页、不切换。
 - 水温 / 机油温度、G 值雷达、车速和挡位、油门 / 刹车 / 方向盘、功率和扭矩、带换挡区和红线区的转速条。
 - 多项数值的“启动以来最高值”记录。
-- 中文 / 英文两套 HUD 界面；每个安装包都同时包含两种语言，默认语言由 `/opt/en2info/lang` 选择。
+- 两套 HUD 主题：EVA 橙红、战机荧光绿。
+- 中文 / 英文两套 HUD 界面；每个安装包都同时包含两种语言和两套主题。
+- 主题和语言通过 iDrive 的 OPTION 菜单中的 `HUD settings` 切换；选择会保存在 `/var/local/data/EntryNav2Info/settings.txt`。
 - 数据直接来自车机原生 CDS 信号，不需要 OBD 适配器。
 - 不修改原厂 HMI 二进制、车辆设码或 CarPlay 文件。
 - HUD 使用独立的 Wayland 全屏 surface，退出时会干净地摘除，恢复原来的 iDrive / CarPlay 画面。
@@ -26,6 +30,7 @@ EntryNav2Info 给 BMW EntryNav2 / EntryEvo（iDrive ID5）车机增加一个全�
 - 车机 root SSH 权限。**本项目不提供任何提权或开启 SSH 的方法。**
 - 1280×480 屏幕（测试车配置）。
 - 安装脚本需要临时将 `/` 重新挂载为读写，复制完成后会恢复只读。
+- OPTION 按键读取使用车机已有的 `libvmostclient.so.1` / `vmostd`（运行时加载，项目不包含这些库）。
 
 测试环境：2017 F33 425i，EntryNav2，iDrive `EntryEvo_ID5_2211_Release`，1280×480。
 
@@ -36,7 +41,7 @@ EntryNav2Info 给 BMW EntryNav2 / EntryEvo（iDrive ID5）车机增加一个全�
 | [EntryNav2Info-car-zh.tar.gz](release/EntryNav2Info-car-zh.tar.gz) | 中文 |
 | [EntryNav2Info-car-en.tar.gz](release/EntryNav2Info-car-en.tar.gz) | 英文 |
 
-两个包都包含中英文背景和字体。唯一的界面区别是 `/opt/en2info/lang` 中的默认语言。
+两个包都包含中英文、两套主题、背景和字体。唯一区别是 `/opt/en2info/lang` 中的初始默认语言；初始主题为 EVA 橙红。
 
 ## 安装
 
@@ -61,18 +66,42 @@ EntryNav2Info 给 BMW EntryNav2 / EntryEvo（iDrive ID5）车机增加一个全�
 
 HMI 菜单文字保持英文，因为 HMI 文本库只支持 ASCII；信息页面本身支持中英文。
 
+### 主题和语言（OPTION）
+
+HUD 运行中按 iDrive 控制器的 OPTION 键。HUD 会自动退出，让原生的 iDrive OPTION 菜单显示出来。
+进入 `HUD settings`：
+
+- `Theme: ...` 在 EVA 橙红和战机荧光绿之间切换。
+- `Language: ...` 在中文和英文之间切换。
+
+按 BACK 回到 `EN2 INFO`，再按一次 `Start Info HUD` 就会使用新设置。HMI 的设置页和菜单文字是英文
+（文本库只支持 ASCII），HUD 页面本身会切换语言。
+
+如果按 OPTION 后没有出现菜单，可以先用 BACK 退出 HUD，重新打开 `EN2 INFO`，在按 Start 之前按
+OPTION 进入 `HUD settings`。
+
 ### 退出 HUD
 
 按 iDrive 的 BACK 键。离开 `EN2 INFO` 状态后，HUD 会自动停止，正常使用不需要再单独按 Stop。
 菜单里的 `Stop Info HUD` 只是备用入口；HUD 全屏覆盖菜单时，这个按钮通常无法点到。
 
-### 切换语言
+### 设置文件和手动覆盖
 
-修改 `/opt/en2info/lang`（`zh` 或 `en`），然后重启 HUD（或重启车机）即可。两份背景都已经包含，不需要再复制文件。也可以手动指定：
+`/opt/en2info/lang` 只作为初始语言。运行时的主题和语言保存在可写文件
+`/var/local/data/EntryNav2Info/settings.txt`：
+
+```text
+theme=orange
+lang=zh
+```
+
+HUD 启动时读取这个文件。手动测试时也可以用命令行覆盖：
 
 ```sh
-/opt/en2info/en2-hud --lang en
+/opt/en2info/en2-hud --theme green --lang en
 ```
+
+`--no-vmost` 可以禁用 OPTION 按键监听，便于离线测试。
 
 ### 卸载
 
@@ -99,7 +128,8 @@ sh uninstall.sh
 
 仍需确认：
 
-- 英文界面在主机（PC）上完成渲染检查；车上目前只显示过中文界面。
+- OPTION 设置流程（主题切换和语言切换）已实现，但尚未在车上实测。
+- 两套主题和两种语言都在主机（PC）上完成渲染检查；车上目前只显示过最初的 EVA 橙红中文页面。
 
 ## 架构
 
@@ -119,7 +149,9 @@ en2-hud  ──  wl_compositor + wl_shm + ivi_application
 
 - **插件**：C++98，链接车机已有的 BMW framework 库。订阅 17 个 CDS 属性，把带版本号的 `En2State` 结构写入 `/tmp/en2info.state`，并用奇偶序号发布，读取端可据此获得一致快照。
 - **HUD**：一个小型 C 程序，读取状态文件、绘制 1280×480 ARGB8888 帧，并直接实现 Wayland 线协议（不依赖 `libwayland`）。它创建 IVI surface，再通过 `LayerManagerControl` 放到 layer `0x80000000`，退出时将自己从 render order 移除并隐藏 surface。
-- **渲染**：FreeType 文字、Python/Pillow 生成的静态背景，以及 HUD 实际用到的中文字符子集字体。
+- **OPTION 输入**：HUD 只读加载车机的 `libvmostclient.so.1`，监听 iDrive 控制器 OPTION 按键的副本。按 OPTION 后 HUD 会退出，以便显示原生的 iDrive 菜单。
+- **设置**：插件的 OPTION 设置页把 `theme=` 和 `lang=` 写入 `/var/local/data/EntryNav2Info/settings.txt`；HUD 启动时读取它们，选择对应的背景和调色板。
+- **渲染**：FreeType 文字、Python/Pillow 生成的两套主题 × 两种语言静态背景，以及 HUD 实际用到的中文字符子集字体。
 - **界面**：单页，HUD 运行时约 5 帧/秒刷新。
 
 ### CDS 属性
@@ -132,9 +164,9 @@ en2-hud  ──  wl_compositor + wl_shm + ivi_application
 
 ```text
 plugin/              HMI 插件源码、描述文件、manifest、文本/图片库和预编译 libEn2Info.so
-hud/                 HUD 源码和 ARMv7 预编译 en2-hud
-assets/hud/          中英文背景与字体
-docs/screenshots/    用演示数据生成的界面预览
+hud/                 HUD 源码（含只读 vMOST OPTION 监听）和 ARMv7 预编译 en2-hud
+assets/hud/          橙红/荧光绿 × 中/英文背景与字体
+docs/screenshots/    两套主题的演示预览图
 package/             安装/卸载脚本和各安装包说明
 release/             可直接安装的 tar.gz 包
 ```
@@ -155,10 +187,10 @@ release/             可直接安装的 tar.gz 包
 ```sh
 cd hud
 HOST=1 ./build.sh
-./en2-hud-host --demo --lang zh --assets ../assets/hud --dump /tmp/zh.bgra
+./en2-hud-host --demo --theme green --lang zh --assets ../assets/hud --dump /tmp/zh.bgra
 ```
 
-HUD 默认读取 `/tmp/en2info.state`；`--lang zh|en` 或 `/opt/en2info/lang` 选择语言。插件构建会调用 Python/Pillow 重新生成文本库和图片库；生成图标时需要构建机器上有 DejaVu Sans Condensed Bold。
+HUD 默认读取 `/tmp/en2info.state`；外观由 `/var/local/data/EntryNav2Info/settings.txt` 决定，`--theme orange|green` 和 `--lang zh|en` 可以覆盖。插件构建会调用 Python/Pillow 重新生成文本库和图片库；生成图标时需要构建机器上有 DejaVu Sans Condensed Bold。
 
 ## 声明
 

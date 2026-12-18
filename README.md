@@ -2,11 +2,13 @@
 
 **English** | [中文](README.zh-CN.md)
 
-![EntryNav2Info English UI](docs/screenshots/entrynav2info-en.png)
+| EVA Orange Red | Fighter Green |
+|---|---|
+| ![EntryNav2Info Orange Red UI](docs/screenshots/entrynav2info-en.png) | ![EntryNav2Info Fighter Green UI](docs/screenshots/entrynav2info-en-green.png) |
 
-EntryNav2Info adds a full-screen vehicle information center to BMW EntryNav2 / EntryEvo (iDrive ID5) head units. It consists of a small HMI plugin that subscribes to the car's CDS signals and a standalone Wayland HUD that renders a single 1280×480 page in an EVA orange-red style.
+EntryNav2Info adds a full-screen vehicle information center to BMW EntryNav2 / EntryEvo (iDrive ID5) head units. It consists of a small HMI plugin that subscribes to the car's CDS signals and a standalone Wayland HUD that renders a single 1280×480 page. Two color themes are included: EVA Orange Red and Fighter Green.
 
-The screenshot above uses demo values, not live vehicle data.
+The screenshots above use demo values, not live vehicle data.
 
 > **Naming note:** The public project name is EntryNav2Info. For brevity, the on-car components use the shorter internal identifiers `En2Info`, `/opt/en2info`, and `EN2 INFO`.
 
@@ -15,7 +17,9 @@ The screenshot above uses demo values, not live vehicle data.
 - Full-screen 1280×480 single-page layout with no page switching.
 - Coolant and oil temperature, G-force radar, speed and gear, throttle/brake/steering inputs, engine power and torque, and an RPM bar with shift/redline zones.
 - Max/average-style "peaks since start" readouts for many values.
-- Chinese and English HUD pages. Both languages are contained in every package; the default is selected by `/opt/en2info/lang`.
+- Two HUD themes: EVA Orange Red and Fighter Green.
+- Chinese and English HUD pages. Both languages and both themes are contained in every package.
+- Theme and language are switched from `HUD settings` in the iDrive OPTION menu; the choice persists in `/var/local/data/EntryNav2Info/settings.txt`.
 - Data is read from the head unit's native CDS signals; no OBD adapter is required.
 - Does not modify original HMI binaries, vehicle coding, or CarPlay files.
 - HUD uses a separate full-screen Wayland surface and detaches cleanly so the normal iDrive/CarPlay screen is restored.
@@ -26,6 +30,7 @@ The screenshot above uses demo values, not live vehicle data.
 - Root SSH access to the head unit. **This project does not provide a root or SSH exploit.**
 - A 1280×480 display (the tested car configuration).
 - The installer needs temporary read-write access to `/`; it restores read-only mode afterwards.
+- The OPTION-key reader uses the head unit's existing `libvmostclient.so.1` / `vmostd` at runtime; neither is bundled with this project.
 
 Tested on a 2017 F33 425i with EntryNav2, iDrive `EntryEvo_ID5_2211_Release`, 1280×480.
 
@@ -36,7 +41,7 @@ Tested on a 2017 F33 425i with EntryNav2, iDrive `EntryEvo_ID5_2211_Release`, 12
 | [EntryNav2Info-car-en.tar.gz](release/EntryNav2Info-car-en.tar.gz) | English |
 | [EntryNav2Info-car-zh.tar.gz](release/EntryNav2Info-car-zh.tar.gz) | Chinese |
 
-Both packages contain both language backgrounds and fonts. The only UI difference is the default selected by `/opt/en2info/lang`.
+Both packages contain both languages, both themes and their backgrounds and fonts. The only difference is the initial default language from `/opt/en2info/lang`; the initial theme is EVA Orange Red.
 
 ## Install
 
@@ -61,19 +66,43 @@ Both packages contain both language backgrounds and fonts. The only UI differenc
 
 The HMI menu labels stay English because the HMI text database is ASCII-only. The info page itself is localized.
 
+### Theme and language (OPTION)
+
+While the HUD is running, press OPTION on the iDrive controller. The HUD exits by itself so the native
+iDrive OPTION menu becomes visible. Open `HUD settings`:
+
+- `Theme: ...` toggles EVA Orange Red / Fighter Green.
+- `Language: ...` toggles Chinese / English.
+
+Press BACK to return to `EN2 INFO`, then select `Start Info HUD` again to show the new setting. The
+HMI settings page and menu labels are English (ASCII text DB), while the HUD page itself switches language.
+
+If the OPTION menu does not appear, exit the HUD with BACK, open `EN2 INFO`, press OPTION and open
+`HUD settings` before selecting `Start Info HUD`.
+
 ### Exit HUD
 
 Press the iDrive BACK button. Leaving the `EN2 INFO` state stops the HUD automatically;
 no separate Stop action is needed in normal use. The in-menu `Stop Info HUD` action is a fallback
 and is usually not reachable because the HUD covers the menu.
 
-### Language
+### Settings files and manual overrides
 
-Edit `/opt/en2info/lang` (`zh` or `en`) and restart the HUD (or reboot the head unit). Both backgrounds are included, so no files need to be copied for a language switch. The HUD also accepts a manual override:
+`/opt/en2info/lang` only supplies the initial language. Runtime choices are stored in the writable file
+`/var/local/data/EntryNav2Info/settings.txt`:
+
+```text
+theme=orange
+lang=zh
+```
+
+The HUD reads that file at startup. For manual testing both values can be overridden on the command line:
 
 ```sh
-/opt/en2info/en2-hud --lang en
+/opt/en2info/en2-hud --theme green --lang en
 ```
+
+The HUD's `--no-vmost` option disables the OPTION-key observer for testing.
 
 ### Uninstall
 
@@ -100,7 +129,8 @@ Verified on the test vehicle:
 
 Remaining validation:
 
-- The English page was rendered and checked on the host; only the Chinese page was displayed on the car during testing.
+- The OPTION settings flow (theme switch and language switch) is implemented but has not yet been tested on the car.
+- Both themes and both languages were rendered with the host build; only the original Chinese Orange Red page has been displayed on the car so far.
 
 ## Architecture
 
@@ -120,7 +150,9 @@ en2-hud  ──  wl_compositor + wl_shm + ivi_application
 
 - **Plugin**: C++98, built against the head unit's existing BMW framework libraries. It subscribes to 17 CDS properties and writes a versioned `En2State` structure to `/tmp/en2info.state`. The state is published with an odd/even sequence counter so readers can take consistent snapshots.
 - **HUD**: a small C program that reads the state file, draws 1280×480 ARGB8888 frames, and implements the Wayland wire protocol directly (no `libwayland` dependency). It creates an IVI surface and asks `LayerManagerControl` to place it on layer `0x80000000`. On exit it removes itself from the render order and hides the surface.
-- **Rendering**: FreeType text, static backgrounds generated with Python/Pillow, and a small font subset for the Chinese characters used by the HUD.
+- **OPTION input**: the HUD loads the head unit's `libvmostclient.so.1` read-only and observes the iDrive controller's OPTION push-button copy. Pressing OPTION makes the HUD exit so the native iDrive menu can be used.
+- **Settings**: the plugin's OPTION page writes `theme=` and `lang=` to `/var/local/data/EntryNav2Info/settings.txt`; the HUD reads those values at startup and selects the matching background and color palette.
+- **Rendering**: FreeType text, static backgrounds generated with Python/Pillow for both themes and languages, and a small font subset for the Chinese characters used by the HUD.
 - **UI**: single page; a refresh of roughly 5 frames per second is used while the HUD is active.
 
 ### CDS properties
@@ -133,9 +165,9 @@ The plugin also reads `hmi.graphicalContext` so it can stop the HUD when the HMI
 
 ```text
 plugin/              HMI plugin source, descriptor, manifest, text/image DBs, prebuilt libEn2Info.so
-hud/                 HUD source, prebuilt en2-hud for ARMv7
-assets/hud/          zh/en backgrounds and fonts
-docs/screenshots/    UI previews generated with demo data
+hud/                 HUD source (including the read-only vMOST OPTION observer), prebuilt en2-hud for ARMv7
+assets/hud/          orange/green × zh/en backgrounds and fonts
+docs/screenshots/    UI previews for both themes generated with demo data
 package/             installer/uninstaller and per-package readmes
 release/             ready-to-install tar.gz packages
 ```
@@ -156,10 +188,10 @@ Environment variables used by the scripts: `SYS`, `CAR`, and (for the HUD) `FTIN
 ```sh
 cd hud
 HOST=1 ./build.sh
-./en2-hud-host --demo --lang en --assets ../assets/hud --dump /tmp/en.bgra
+./en2-hud-host --demo --theme green --lang en --assets ../assets/hud --dump /tmp/en.bgra
 ```
 
-The HUD reads `/tmp/en2info.state` by default. `--lang zh|en` or `/opt/en2info/lang` selects the language. The plugin build uses Python/Pillow to regenerate its text and image databases; DejaVu Sans Condensed Bold is expected on the build machine for the icon.
+The HUD reads `/tmp/en2info.state` by default. Appearance is read from `/var/local/data/EntryNav2Info/settings.txt`; `--theme orange|green` and `--lang zh|en` override it. The plugin build uses Python/Pillow to regenerate its text and image databases; DejaVu Sans Condensed Bold is expected on the build machine for the icon.
 
 ## Notes and disclaimers
 

@@ -34,6 +34,13 @@ const char* const kPluginName = "En2Info";
 const char* const kLogPath = "/tmp/en2info-plugin.log";
 const char* const kStopFile = "/tmp/en2info.stop";
 const char* const kPidFile = "/tmp/en2info.pid";
+const char* const kSettingsDir = "/var/local/data/EntryNav2Info";
+const char* const kSettingsPath = "/var/local/data/EntryNav2Info/settings.txt";
+const char* const kDefaultLangPath = "/opt/en2info/lang";
+const unsigned kActionTheme = 41;
+const unsigned kActionLanguage = 42;
+const unsigned kThemeModel = 72;
+const unsigned kLanguageModel = 73;
 
 bmw::PluginApp* g_app = NULL;
 En2State* g_shm = NULL;
@@ -43,6 +50,8 @@ pid_t g_last_hud_pid = 0;
 int g_hud_active = 0;
 int g_hud_title_seen = 0;
 unsigned char g_seen[32];
+int g_theme = 0; /* 0 orange-red, 1 fighter green */
+int g_lang = 0;  /* 0 zh, 1 en */
 
 void plog(const char* fmt, ...) {
     if (g_log_fd < 0) return;
@@ -56,6 +65,65 @@ void plog(const char* fmt, ...) {
     buf[n++] = '\n';
     ssize_t w = write(g_log_fd, buf, (size_t)n);
     (void)w;
+}
+
+int readDefaultLanguage() {
+    int fd = open(kDefaultLangPath, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return 0;
+    char buf[8];
+    ssize_t n = read(fd, buf, sizeof buf - 1);
+    close(fd);
+    if (n <= 0) return 0;
+    buf[n] = 0;
+    return buf[0] == 'e' ? 1 : 0;
+}
+
+void settingsLoad() {
+    g_theme = 0;
+    g_lang = readDefaultLanguage();
+    FILE* f = fopen(kSettingsPath, "r");
+    if (!f) return;
+    char line[128];
+    while (fgets(line, sizeof line, f)) {
+        if (strncmp(line, "theme=", 6) == 0) {
+            if (strstr(line, "green")) g_theme = 1;
+            else if (strstr(line, "orange")) g_theme = 0;
+        } else if (strncmp(line, "lang=", 5) == 0) {
+            if (strstr(line, "en")) g_lang = 1;
+            else if (strstr(line, "zh")) g_lang = 0;
+        }
+    }
+    fclose(f);
+}
+
+bool settingsSave() {
+    mkdir("/var/local/data", 0755);
+    mkdir(kSettingsDir, 0755);
+    char tmp[256];
+    snprintf(tmp, sizeof tmp, "%s.tmp", kSettingsPath);
+    int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    if (fd < 0) {
+        plog("settings open failed: %s", strerror(errno));
+        return false;
+    }
+    char buf[64];
+    int n = snprintf(buf, sizeof buf, "theme=%s\nlang=%s\n",
+                     g_theme ? "green" : "orange", g_lang ? "en" : "zh");
+    bool ok = n > 0 && write(fd, buf, (size_t)n) == n;
+    if (ok) fsync(fd);
+    close(fd);
+    if (!ok || rename(tmp, kSettingsPath) != 0) {
+        plog("settings save failed: %s", strerror(errno));
+        unlink(tmp);
+        return false;
+    }
+    return true;
+}
+
+void updateSettingsModels(bmw::PluginApp* app) {
+    if (!app) return;
+    app->updateModel(kThemeModel, bmw::TextID(g_theme ? 31 : 30));
+    app->updateModel(kLanguageModel, bmw::TextID(g_lang ? 33 : 32));
 }
 
 void log_open() {
@@ -392,6 +460,7 @@ void* g_subVtbl[5];
 void subscribeRun(void* /*self*/) {
     bmw::PluginApp* app = g_app;
     if (!app) return;
+    updateSettingsModels(app);
     for (int p = 0; p < P_COUNT; ++p) {
         bmw::BasicString<char> name(kPropNames[p]);
         bmw::CdsDelegate d;
@@ -479,16 +548,38 @@ bool onStopHud(void*, const bmw::Parcel&) {
     return true;
 }
 
+bool onThemeAction(void*, const bmw::Parcel&) {
+    g_theme = !g_theme;
+    settingsSave();
+    updateSettingsModels(g_app);
+    plog("theme changed to %s", g_theme ? "green" : "orange");
+    return true;
+}
+
+bool onLanguageAction(void*, const bmw::Parcel&) {
+    g_lang = !g_lang;
+    settingsSave();
+    updateSettingsModels(g_app);
+    plog("HUD language changed to %s", g_lang ? "en" : "zh");
+    return true;
+}
+
 // ---- the plugin app -----------------------------------------------------------------------------
 void* g_vtbl[2 + 34];
 
 bool appOnInit(bmw::PluginApp* self) {
     log_open();
     plog("onInit start");
+    settingsLoad();
+    if (access(kSettingsPath, F_OK) != 0) settingsSave();
+    plog("settings: theme=%s lang=%s", g_theme ? "green" : "orange", g_lang ? "en" : "zh");
     addAction(self, 2, &onEntry);
     addAction(self, 21, &onStartHud);
     addAction(self, 22, &onStopHud);
+    addAction(self, kActionTheme, &onThemeAction);
+    addAction(self, kActionLanguage, &onLanguageAction);
     bool ok = self->onInit();
+    updateSettingsModels(self);
     state_open();
     initRunnable(g_subRunnable, g_subVtbl, &subscribeRun);
     if (g_app) g_app->post(reinterpret_cast<bmw::Runnable*>(&g_subRunnable), 1500);

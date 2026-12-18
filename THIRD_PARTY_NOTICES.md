@@ -32,6 +32,7 @@ scripts expect the builder to supply their own copies of:
 - `libAppFramework.A.so`
 - `libCoreFramework.A.so`
 - `libfreetype.so.6` / `libz.so.1` (for linking only)
+- `libvmostclient.so.1` / `vmostd` (loaded at runtime for OPTION-key observation)
 
 Those files remain the property of their respective owners. This project is
 not affiliated with, endorsed by, or supported by BMW AG.

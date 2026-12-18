@@ -42,7 +42,8 @@ if [ "$FAIL" != "0" ]; then
 fi
 
 chmod 755 /opt/en2info/en2-hud
-chmod 644 /opt/en2info/bg_zh.bgra /opt/en2info/bg_en.bgra \
+chmod 644 /opt/en2info/bg_orange_zh.bgra /opt/en2info/bg_orange_en.bgra \
+    /opt/en2info/bg_green_zh.bgra /opt/en2info/bg_green_en.bgra \
     /opt/en2info/en2-cn.ttf /opt/en2info/en2-num.ttf /opt/en2info/lang
 chmod 755 /opt/hmi/data/ro/Plugins/En2Info/libEn2Info.so
 chmod 644 /opt/hmi/data/ro/Plugins/En2Info/En2Info.manifest \

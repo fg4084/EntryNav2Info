@@ -6,7 +6,7 @@
 
 #define EN2_STATE_PATH "/tmp/en2info.state"
 #define EN2_STATE_MAGIC 0x454E3249u /* "EN2I" */
-#define EN2_STATE_VERSION 2u
+#define EN2_STATE_VERSION 3u
 
 enum {
     EN2_V_RPM = 1u << 0,
@@ -29,6 +29,18 @@ enum {
     EN2_V_TIME = 1u << 17,
     EN2_V_ENGINE_STATUS = 1u << 18,
     EN2_V_SHIFT = 1u << 19
+};
+
+/* Maxima are kept by the HMI plugin for the current ignition cycle, so they
+ * keep growing while the HUD is closed. */
+enum {
+    EN2_MAX_WATER = 1u << 0,
+    EN2_MAX_OIL = 1u << 1,
+    EN2_MAX_POWER = 1u << 2,
+    EN2_MAX_TORQUE = 1u << 3,
+    EN2_MAX_RPM = 1u << 4,
+    EN2_MAX_SPEED = 1u << 5,
+    EN2_MAX_G = 1u << 6
 };
 
 typedef struct En2State {
@@ -66,7 +78,17 @@ typedef struct En2State {
     int32_t time_second;
     int32_t time_weekday;
     uint32_t plugin_time;
-    uint32_t reserved[16];
+    uint32_t max_valid;
+    int32_t max_coolant;
+    int32_t max_oil;
+    int32_t max_power_ps;
+    int32_t max_torque;
+    int32_t max_rpm;
+    int32_t max_speed;
+    float max_g;
+    float max_g_lat;
+    float max_g_lon;
+    uint32_t reserved[6];
 } En2State;
 
 #endif

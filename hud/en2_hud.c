@@ -13,7 +13,7 @@
  *   --assets DIR (default /opt/en2info), --state PATH (default /tmp/en2info.state)
  *   --lang zh|en (default: $EN2_LANG, then $ASSETS/lang, then zh)
  *   --theme orange|green (default: /var/local/data/EntryNav2Info/settings.txt, then orange)
- *   --settings PATH (persistent settings file), --no-vmost (do not watch OPTION key)
+ *   --settings PATH (persistent settings file), --no-vmost (do not watch OPTION/volume keys)
  *   --duration SEC (0 = forever), --surface 0x... --layer 0x...
  */
 
@@ -400,38 +400,20 @@ static void demo_maxima(Maxima* m) {
     m->have_g = 1; m->g = 0.72f; m->lat = 0.58f; m->lon = 0.42f;
 }
 
-static void maxima_update(Maxima* m, const En2State* s) {
-    uint32_t v = s->valid_mask;
-    if (v & EN2_V_COOLANT) {
-        if (!m->have_water || s->coolant > m->water) { m->have_water = 1; m->water = s->coolant; }
-    }
-    if (v & EN2_V_OIL) {
-        if (!m->have_oil || s->oil > m->oil) { m->have_oil = 1; m->oil = s->oil; }
-    }
-    if (v & EN2_V_TORQUE) {
-        if (!m->have_torque || s->torque > m->torque) { m->have_torque = 1; m->torque = s->torque; }
-    }
-    if ((v & EN2_V_TORQUE) && (v & EN2_V_RPM)) {
-        int ps = round_int((float)s->torque * (float)s->rpm / 7023.5f);
-        if (!m->have_power || ps > m->power_ps) { m->have_power = 1; m->power_ps = ps; }
-    }
-    if (v & EN2_V_RPM) {
-        if (!m->have_rpm || s->rpm > m->rpm) { m->have_rpm = 1; m->rpm = s->rpm; }
-    }
-    if (v & EN2_V_SPEED) {
-        if (!m->have_speed || s->speed_actual > m->speed) { m->have_speed = 1; m->speed = s->speed_actual; }
-    } else if (v & EN2_V_SPEED_DISP) {
-        if (!m->have_speed || s->speed_displayed > m->speed) { m->have_speed = 1; m->speed = s->speed_displayed; }
-    }
-    if ((v & EN2_V_ACCEL_LAT) && (v & EN2_V_ACCEL_LON)) {
-        float lat = s->accel_lat / 9.81f;
-        float lon = s->accel_lon / 9.81f;
-        float fl = fabsf(lat), fn = fabsf(lon);
-        float tot = sqrtf(lat * lat + lon * lon);
-        if (!m->have_g || tot > m->g) m->g = tot;
-        if (fl > m->lat) m->lat = fl;
-        if (fn > m->lon) m->lon = fn;
+static void maxima_from_state(Maxima* m, const En2State* s) {
+    memset(m, 0, sizeof *m);
+    uint32_t mv = s->max_valid;
+    if (mv & EN2_MAX_WATER) { m->have_water = 1; m->water = s->max_coolant; }
+    if (mv & EN2_MAX_OIL) { m->have_oil = 1; m->oil = s->max_oil; }
+    if (mv & EN2_MAX_POWER) { m->have_power = 1; m->power_ps = s->max_power_ps; }
+    if (mv & EN2_MAX_TORQUE) { m->have_torque = 1; m->torque = s->max_torque; }
+    if (mv & EN2_MAX_RPM) { m->have_rpm = 1; m->rpm = s->max_rpm; }
+    if (mv & EN2_MAX_SPEED) { m->have_speed = 1; m->speed = s->max_speed; }
+    if (mv & EN2_MAX_G) {
         m->have_g = 1;
+        m->g = s->max_g;
+        m->lat = s->max_g_lat;
+        m->lon = s->max_g_lon;
     }
 }
 
@@ -1167,6 +1149,9 @@ static int ilm_simple(const char* fmt, ...) {
     char out[2048];
     return ilm_run(cmd, out, sizeof out);
 }
+static int ilm_set_surface_opacity(uint32_t surface, double opacity) {
+    return ilm_simple(" set surface 0x%x opacity %.2f 2>&1", surface, opacity);
+}
 static int ilm_wait_surface(uint32_t surface, struct Wl* w, int timeout_ms) {
     int waited = 0;
     while (waited < timeout_ms && !g_stop) {
@@ -1185,6 +1170,8 @@ static int ilm_attach_fullscreen(uint32_t surface, uint32_t layer) {
     uint32_t order[64];
     int n = 0;
     if (ilm_get_layer_order(layer, order, 64, &n) < 0) return -1;
+    /* Make sure a previous dim/peek did not leave this surface translucent. */
+    (void)ilm_set_surface_opacity(surface, 1.0);
     if (ilm_simple(" set surface 0x%x visibility 0 2>&1", surface) < 0) return -1;
     if (ilm_simple(" set surface 0x%x source region 0 0 %d %d 2>&1", surface, HUD_W, HUD_H) < 0) return -1;
     if (ilm_simple(" set surface 0x%x destination region 0 0 %d %d 2>&1", surface, HUD_W, HUD_H) < 0) return -1;
@@ -1355,7 +1342,7 @@ int main(int argc, char** argv) {
     if (dump_path) {
         if (!g_demo) {
             have_state = state_snapshot(&g_snap);
-            if (have_state) maxima_update(&g_max, &g_snap);
+            if (have_state) maxima_from_state(&g_max, &g_snap);
         }
         uint32_t* fb = (uint32_t*)malloc((size_t)HUD_W * HUD_H * 4);
         if (!fb) return 1;
@@ -1390,7 +1377,7 @@ int main(int argc, char** argv) {
     if (!g_demo) {
         if (!have_state) {
             have_state = state_snapshot(&g_snap);
-            if (have_state) maxima_update(&g_max, &g_snap);
+            if (have_state) maxima_from_state(&g_max, &g_snap);
         }
     }
     int idx = choose_buffer(&wl, 1000);
@@ -1406,7 +1393,32 @@ int main(int argc, char** argv) {
 
     long start = now_ms();
     long next_frame = start;
+    int volume_peek = 0;
+    int volume_peek_mode = 0; /* 1 = surface dimmed, 2 = surface hidden */
+    long volume_peek_until = 0;
     while (!g_stop) {
+        long now_peek = now_ms();
+        if (en2_vmost_take_volume_key()) {
+            if (!volume_peek) {
+                if (ilm_set_surface_opacity(surface_id, 0.25) == 0) {
+                    volume_peek = 1;
+                    volume_peek_mode = 1;
+                } else if (ilm_simple(" set surface 0x%x visibility 0 2>&1", surface_id) == 0) {
+                    volume_peek = 1;
+                    volume_peek_mode = 2;
+                } else {
+                    hlog("cannot dim HUD for the native volume bar");
+                }
+            }
+            if (volume_peek) volume_peek_until = now_peek + 2500;
+        }
+        if (volume_peek && now_peek >= volume_peek_until) {
+            if (volume_peek_mode == 1) (void)ilm_set_surface_opacity(surface_id, 1.0);
+            else if (volume_peek_mode == 2) (void)ilm_simple(" set surface 0x%x visibility 1 2>&1", surface_id);
+            volume_peek = 0;
+            volume_peek_mode = 0;
+            volume_peek_until = 0;
+        }
         if (duration > 0 && now_ms() - start >= (long)duration * 1000L) break;
         if (access("/tmp/en2info.stop", F_OK) == 0) break;
         if (en2_vmost_take_option()) {
@@ -1417,7 +1429,7 @@ int main(int argc, char** argv) {
             if (!have_state) state_try_map(state_path);
             if (have_state) {
                 En2State snap;
-                if (state_snapshot(&snap)) { g_snap = snap; maxima_update(&g_max, &g_snap); have_state = 1; }
+                if (state_snapshot(&snap)) { g_snap = snap; maxima_from_state(&g_max, &g_snap); have_state = 1; }
             }
         }
         int bi = choose_buffer(&wl, 5000);
@@ -1436,6 +1448,12 @@ int main(int argc, char** argv) {
                 remain -= step;
             }
         }
+    }
+    if (volume_peek) {
+        if (volume_peek_mode == 1) (void)ilm_set_surface_opacity(surface_id, 1.0);
+        else if (volume_peek_mode == 2) (void)ilm_simple(" set surface 0x%x visibility 1 2>&1", surface_id);
+        volume_peek = 0;
+        volume_peek_mode = 0;
     }
     ilm_detach(surface_id, layer_id);
     printf("HUD exit\n");

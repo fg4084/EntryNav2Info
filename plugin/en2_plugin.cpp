@@ -10,6 +10,7 @@
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <math.h>
 #include <new>
 #include <pthread.h>
 #include <signal.h>
@@ -52,6 +53,7 @@ int g_hud_title_seen = 0;
 unsigned char g_seen[32];
 int g_theme = 0; /* 0 orange-red, 1 fighter green */
 int g_lang = 0;  /* 0 zh, 1 en */
+int g_ign_on = -1;
 
 void plog(const char* fmt, ...) {
     if (g_log_fd < 0) return;
@@ -232,6 +234,85 @@ void shm_end() {
 #define CLR(bit) \
     do { if (s) { s->valid_mask &= ~(uint32_t)(bit); } } while (0)
 
+int roundInt(float x) { return x >= 0 ? (int)(x + 0.5f) : (int)(x - 0.5f); }
+
+void maximaClear(En2State* s) {
+    s->max_valid = 0;
+    s->max_coolant = 0;
+    s->max_oil = 0;
+    s->max_power_ps = 0;
+    s->max_torque = 0;
+    s->max_rpm = 0;
+    s->max_speed = 0;
+    s->max_g = 0;
+    s->max_g_lat = 0;
+    s->max_g_lon = 0;
+}
+
+/* Kept here (not in the HUD) so the records grow while the HUD is closed. */
+void maximaUpdate(En2State* s) {
+    uint32_t v = s->valid_mask;
+    uint32_t hv = s->max_valid;
+    if (v & EN2_V_COOLANT) {
+        if (!(hv & EN2_MAX_WATER) || s->coolant > s->max_coolant) {
+            s->max_coolant = s->coolant;
+            s->max_valid |= EN2_MAX_WATER;
+        }
+    }
+    if (v & EN2_V_OIL) {
+        if (!(s->max_valid & EN2_MAX_OIL) || s->oil > s->max_oil) {
+            s->max_oil = s->oil;
+            s->max_valid |= EN2_MAX_OIL;
+        }
+    }
+    if (v & EN2_V_TORQUE) {
+        if (!(s->max_valid & EN2_MAX_TORQUE) || s->torque > s->max_torque) {
+            s->max_torque = s->torque;
+            s->max_valid |= EN2_MAX_TORQUE;
+        }
+    }
+    if ((v & EN2_V_TORQUE) && (v & EN2_V_RPM)) {
+        int ps = roundInt((float)s->torque * (float)s->rpm / 7023.5f);
+        if (!(s->max_valid & EN2_MAX_POWER) || ps > s->max_power_ps) {
+            s->max_power_ps = ps;
+            s->max_valid |= EN2_MAX_POWER;
+        }
+    }
+    if (v & EN2_V_RPM) {
+        if (!(s->max_valid & EN2_MAX_RPM) || s->rpm > s->max_rpm) {
+            s->max_rpm = s->rpm;
+            s->max_valid |= EN2_MAX_RPM;
+        }
+    }
+    if (v & EN2_V_SPEED) {
+        if (!(s->max_valid & EN2_MAX_SPEED) || s->speed_actual > s->max_speed) {
+            s->max_speed = s->speed_actual;
+            s->max_valid |= EN2_MAX_SPEED;
+        }
+    } else if (v & EN2_V_SPEED_DISP) {
+        if (!(s->max_valid & EN2_MAX_SPEED) || s->speed_displayed > s->max_speed) {
+            s->max_speed = s->speed_displayed;
+            s->max_valid |= EN2_MAX_SPEED;
+        }
+    }
+    if ((v & EN2_V_ACCEL_LAT) && (v & EN2_V_ACCEL_LON)) {
+        float lat = s->accel_lat / 9.81f;
+        float lon = s->accel_lon / 9.81f;
+        float al = fabsf(lat), an = fabsf(lon);
+        float tot = sqrtf(lat * lat + lon * lon);
+        if (!(s->max_valid & EN2_MAX_G)) {
+            s->max_g = tot;
+            s->max_g_lat = al;
+            s->max_g_lon = an;
+            s->max_valid |= EN2_MAX_G;
+        } else {
+            if (tot > s->max_g) s->max_g = tot;
+            if (al > s->max_g_lat) s->max_g_lat = al;
+            if (an > s->max_g_lon) s->max_g_lon = an;
+        }
+    }
+}
+
 enum Prop {
     P_RPM = 0,
     P_TORQUE,
@@ -363,7 +444,19 @@ void handleCds(int prop, const bmw::BasicString<unsigned short>& value) {
         bool okt = numField(text, "terminalStatus", &t) && inRange(t, -100, 100);
         bool okv = numField(text, "vehicleConditionStatus", &v) && inRange(v, -100, 100);
         bool ok30 = numField(text, "terminalStatus30b", &t30) && inRange(t30, -100, 100);
-        if (okt) { s->terminal_status = (int32_t)t; s->valid_mask |= EN2_V_KEY; } else CLR(EN2_V_KEY);
+        if (okt) {
+            s->terminal_status = (int32_t)t;
+            s->valid_mask |= EN2_V_KEY;
+            /* Observed on the car: terminalStatus 6 when off, 10/13 with ignition on. */
+            int on = ((int)t >= 10);
+            if (g_ign_on >= 0 && on && !g_ign_on) {
+                maximaClear(s);
+                plog("new ignition cycle: terminalStatus=%d, maxima reset", (int)t);
+            }
+            g_ign_on = on;
+        } else {
+            CLR(EN2_V_KEY);
+        }
         if (okv) s->vehicle_condition = (int32_t)v;
         if (ok30) s->terminal_status_30b = (int32_t)t30;
         break;
@@ -422,6 +515,7 @@ void handleCds(int prop, const bmw::BasicString<unsigned short>& value) {
         break;
     }
 
+    maximaUpdate(s);
     shm_end();
     pthread_mutex_unlock(&g_shm_mutex);
 }

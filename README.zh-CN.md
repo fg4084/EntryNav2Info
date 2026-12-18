@@ -118,18 +118,15 @@ sh uninstall.sh
 
 实车测试：连接 CarPlay 的情况下，HUD 用实时 CDS 数据显示。
 
-已在测试车上验证：
+已在测试车上验证（含 2026-12-18 测试）：
 
 - iDrive 媒体菜单中出现 `EN2 INFO` 菜单行及 `Start Info HUD` / `Stop Info HUD` 按钮；Start 可以打开 HUD。
 - 按 iDrive BACK 返回桌面后，HUD 消失。
 - CarPlay 连接状态下，HUD 显示正常；CarPlay 导航和音乐声音继续正常工作，未改动 CarPlay 文件或设置。
 - 重启 HMI 后 EntryNav2Info 插件自动加载，订阅 CDS 属性，并写入 `/tmp/en2info.state`。
 - 通过 SSH 手动启动 HUD 时，全屏层显示实时数据；退出后该层的 render order 恢复原状。
-
-仍需确认：
-
-- OPTION 设置流程（主题切换和语言切换）已实现，但尚未在车上实测。
-- 两套主题和两种语言都在主机（PC）上完成渲染检查；车上目前只显示过最初的 EVA 橙红中文页面。
+- OPTION → `HUD settings` 流程正常：主题按 橙红 → 荧光绿 → 橙红 切换，语言按 中文 → 英文 → 中文 切换；每次选择都写入 `/var/local/data/EntryNav2Info/settings.txt`，重新启动 HUD 后使用新设置。
+- 发动车辆后，HUD 继续显示实时 CDS 数据（发动机运行、转速、扭矩、温度）。
 
 ## 架构
 

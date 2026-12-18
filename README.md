@@ -119,18 +119,15 @@ Then restart the head unit. The uninstaller removes `/opt/hmi/data/ro/Plugins/En
 
 Real-car test: HUD running with live CDS data while CarPlay was connected.
 
-Verified on the test vehicle:
+Verified on the test vehicle (including the 2026-12-18 test):
 
 - The `EN2 INFO` row and the `Start Info HUD` / `Stop Info HUD` actions are present in the iDrive Media menu; Start opens the HUD.
 - Returning to the desktop with the iDrive BACK button removes the HUD again.
 - With CarPlay connected, the HUD displays correctly; CarPlay navigation and music audio continue to work. CarPlay files and settings were not changed.
 - The EntryNav2Info plugin auto-loads with the HMI after a reboot, subscribes to the CDS properties and publishes `/tmp/en2info.state`.
 - A manually started HUD (over SSH) displayed live data on the full-screen layer and exited cleanly. The layer's render order returned to its original state.
-
-Remaining validation:
-
-- The OPTION settings flow (theme switch and language switch) is implemented but has not yet been tested on the car.
-- Both themes and both languages were rendered with the host build; only the original Chinese Orange Red page has been displayed on the car so far.
+- OPTION → `HUD settings` works: Theme was switched Orange Red → Fighter Green → Orange Red, and Language was switched Chinese → English → Chinese. Each change was saved to `/var/local/data/EntryNav2Info/settings.txt`, and the HUD was started again with the new setting.
+- After starting the engine, the HUD continued to show live CDS data (engine running, RPM, torque and temperatures).
 
 ## Architecture
 

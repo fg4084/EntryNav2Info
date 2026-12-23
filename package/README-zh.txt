@@ -18,8 +18,8 @@ EntryNav2Info 车机安装包（默认中文界面）
 - 没有修改原厂 HMI 二进制、车辆设码或 CarPlay 文件。
 - HMI 插件会在整个点火周期持续保存峰值记录，HUD 关闭期间也继续记录；
   下一个点火周期开始时重置。
-- HUD 打开时，按音量键或音频旋钮会让 HUD 临时变暗约 2.5 秒（透明度设置不可用
-  时会临时隐藏 HUD），露出下方的原厂 iDrive 音量条；不绘制自定义音量条。
+- HUD 打开时根据车机 AudioMaster 的音量数据绘制当前主题颜色的音量条，HUD
+  保持不透明，不露出 iDrive 界面。
 - 中英文界面都已包含。/opt/en2info/lang（zh 或 en）是初始默认值，运行时选择
   保存在 settings.txt。也可手动启动测试：/opt/en2info/en2-hud --lang en
 - 为了简写，车机内菜单入口和内部路径使用 EN2 INFO / /opt/en2info。

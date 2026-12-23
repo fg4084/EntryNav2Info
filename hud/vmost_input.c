@@ -1,5 +1,4 @@
-/* Minimal read-only vMOST observer for the iDrive controller's OPTION and
- * volume keys.
+/* Minimal read-only vMOST observer for the OPTION key and AudioMaster volume.
  *
  * The head unit has a BMW vmost client library and daemon. We only subscribe
  * to copies of the CCS35up controller status messages (E5.03) and inspect the
@@ -51,8 +50,10 @@ static int (*p_process_messages)(void);
 static int (*p_send)(void*);
 static int g_started;
 static volatile int g_option_pending;
-static volatile int g_volume_key_pending;
 static uint8_t g_button_prev[7];
+static int g_volume_known;
+static int g_volume_value, g_volume_min, g_volume_max;
+static volatile int g_volume_new;
 
 static int load_symbol(void* library, const char* name, void* target, size_t target_size) {
     void* sym = dlsym(library, name);
@@ -86,16 +87,18 @@ static void on_message(void* raw, void* user) {
         if (m->data && m->len >= 7) controller_buttons(m->data, m->len);
         return;
     }
-    if (m->fblock == 0x15 && m->op == 0x0C && m->data) {
-        int volume_key = 0;
-        if (m->inst == 0x0C && m->fkt == 0xC01 && m->len >= 2) {
-            volume_key = (m->data[0] == 1 || m->data[0] == 2);
-        } else if (m->inst == 0x0C && m->fkt == 0xC04 && m->len >= 1) {
-            volume_key = (m->data[0] == 1); /* audio knob pressed (mute) */
-        } else if (m->inst == 0x02 && m->fkt == 0x401 && m->len >= 4) {
-            volume_key = (m->data[2] == 1 || m->data[2] == 2);
-        }
-        if (volume_key) __sync_lock_test_and_set(&g_volume_key_pending, 1);
+    if (m->fblock == 0x20 && m->inst == 0x00 && m->op == 0x0C && m->fkt == 0xC08) {
+        if (!m->data || m->len < 5) return;
+        const uint8_t* d = m->data;
+        if (d[0] > 1 || d[1] != 0) return; /* another display or not a whole record */
+        int value = d[2], min = d[3], max = d[4];
+        if (max <= min || value < min || value > max) return;
+        int changed = !g_volume_known || value != g_volume_value;
+        g_volume_known = 1;
+        g_volume_value = value;
+        g_volume_min = min;
+        g_volume_max = max;
+        if (changed) __sync_lock_test_and_set(&g_volume_new, 1);
     }
 }
 
@@ -147,16 +150,15 @@ static void* vmost_thread(void* arg) {
         return NULL;
     }
     for (uint8_t inst = 1; inst <= 5; inst += 2) p_shadow_register(0xE5, inst);
-    p_shadow_register(0x15, 0x0C);
-    p_shadow_register(0x15, 0x02);
+    p_shadow_register(0x20, 0x00);
     static const uint8_t dummy[4] = {0, 0, 0, 0};
     send_get(0xE5, 0x03, 0xC46, dummy, 0);
     send_get(0xE5, 0x03, 0xC47, dummy, 0);
     send_get(0xE5, 0x03, 0xC4F, dummy, 0);
-    /* Read-only Gets open vmostd's filter for the volume key status copies. */
-    send_get(0x15, 0x0C, 0xC01, dummy, 0);
-    send_get(0x15, 0x0C, 0xC04, dummy, 0);
-    send_get(0x15, 0x02, 0x401, dummy, 0);
+    /* This Get opens vmostd's filter for the volume level. The Get itself may
+     * be refused; later level changes are delivered to us as copies. */
+    static const uint8_t volume_record[2] = {0x01, 0x00};
+    send_get(0x20, 0x00, 0xC08, volume_record, sizeof volume_record);
     int fd = -1;
     if (p_fd_get(&fd) != 0 || fd < 0) return NULL;
     fcntl(fd, F_SETFD, fcntl(fd, F_GETFD) | FD_CLOEXEC);
@@ -195,6 +197,13 @@ int en2_vmost_take_option(void) {
     return __sync_lock_test_and_set(&g_option_pending, 0);
 }
 
-int en2_vmost_take_volume_key(void) {
-    return __sync_lock_test_and_set(&g_volume_key_pending, 0);
+int en2_vmost_take_volume(En2Volume* out) {
+    if (!__sync_lock_test_and_set(&g_volume_new, 0)) return 0;
+    __sync_synchronize();
+    if (out) {
+        out->value = g_volume_value;
+        out->min = g_volume_min;
+        out->max = g_volume_max;
+    }
+    return 1;
 }

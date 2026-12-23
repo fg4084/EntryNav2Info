@@ -25,9 +25,8 @@ Notes:
 - No original HMI binaries, vehicle coding, or CarPlay files are modified.
 - The HMI plugin keeps the ignition-cycle peak records even while the HUD is
   closed; they reset when the next ignition cycle starts.
-- While the HUD is shown, a volume key or audio knob press temporarily dims
-  the HUD (or briefly hides it if opacity is refused) so the original iDrive
-  volume bar underneath is visible. No custom volume bar is drawn.
+- While the HUD is shown, it draws its own theme-colored volume bar from the
+  car's AudioMaster volume data and stays opaque. No iDrive screen is exposed.
 
 Theme and language (OPTION):
 With the HUD displayed, press OPTION on the iDrive controller. The HUD exits

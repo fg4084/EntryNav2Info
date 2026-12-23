@@ -8,16 +8,20 @@
 
 EntryNav2Info adds a full-screen vehicle information center to BMW EntryNav2 / EntryEvo (iDrive ID5) head units. It consists of a small HMI plugin that subscribes to the car's CDS signals and a standalone Wayland HUD that renders a single 1280×480 page. Two color themes are included: EVA Orange Red and Fighter Green.
 
-The screenshots above use demo values, not live vehicle data.
+The screenshots in this README use demo values, not live vehicle data.
 
 > **Naming note:** The public project name is EntryNav2Info. For brevity, the on-car components use the shorter internal identifiers `En2Info`, `/opt/en2info`, and `EN2 INFO`.
+
+When the volume changes while the HUD is open, the HUD draws its own theme-colored volume bar and stays opaque:
+
+![HUD volume bar in EVA Orange Red and Fighter Green](docs/screenshots/entrynav2info-volume-bar.png)
 
 ## Features
 
 - Full-screen 1280×480 single-page layout with no page switching.
 - Coolant and oil temperature, G-force radar, speed and gear, throttle/brake/steering inputs, engine power and torque, and an RPM bar with shift/redline zones.
 - Peak readouts for many values, collected for the whole ignition cycle by the HMI plugin even while the HUD is closed.
-- While the HUD is open, using a volume key or the audio knob briefly dims the HUD so the original iDrive volume bar underneath is visible; no custom volume bar is drawn.
+- While the HUD is open, a theme-colored volume bar is drawn from the car's AudioMaster volume data; the HUD stays opaque and no iDrive menu is exposed.
 - Two HUD themes: EVA Orange Red and Fighter Green.
 - Chinese and English HUD pages. Both languages and both themes are contained in every package.
 - Theme and language are switched from `HUD settings` in the iDrive OPTION menu; the choice persists in `/var/local/data/EntryNav2Info/settings.txt`.
@@ -31,7 +35,7 @@ The screenshots above use demo values, not live vehicle data.
 - Root SSH access to the head unit. **This project does not provide a root or SSH exploit.**
 - A 1280×480 display (the tested car configuration).
 - The installer needs temporary read-write access to `/`; it restores read-only mode afterwards.
-- The OPTION-key and volume-key readers use the head unit's existing `libvmostclient.so.1` / `vmostd` at runtime; neither is bundled with this project.
+- The OPTION-key reader and AudioMaster volume observer use the head unit's existing `libvmostclient.so.1` / `vmostd` at runtime; neither is bundled with this project.
 
 Tested on a 2017 F33 425i with EntryNav2, iDrive `EntryEvo_ID5_2211_Release`, 1280×480.
 
@@ -103,7 +107,7 @@ The HUD reads that file at startup. For manual testing both values can be overri
 /opt/en2info/en2-hud --theme green --lang en
 ```
 
-The HUD's `--no-vmost` option disables the OPTION-key and volume-key observers for testing.
+The HUD's `--no-vmost` option disables the OPTION-key and volume-status observers for testing.
 
 ### Uninstall
 
@@ -120,20 +124,20 @@ Then restart the head unit. The uninstaller removes `/opt/hmi/data/ro/Plugins/En
 
 Real-car test: HUD running with live CDS data while CarPlay was connected.
 
-Verified on the test vehicle (including the 2026-12-18 test):
+Verified on the test vehicle (including tests on 2026-12-18 and 2026-12-23):
 
 - The `EN2 INFO` row and the `Start Info HUD` / `Stop Info HUD` actions are present in the iDrive Media menu; Start opens the HUD.
 - Returning to the desktop with the iDrive BACK button removes the HUD again.
 - With CarPlay connected, the HUD displays correctly; CarPlay navigation and music audio continue to work. CarPlay files and settings were not changed.
-- The EntryNav2Info plugin auto-loads with the HMI after a reboot, subscribes to the CDS properties and publishes `/tmp/en2info.state`.
+- The EntryNav2Info plugin auto-loads with the HMI after a reboot, subscribes to the CDS properties, publishes `/tmp/en2info.state`, and fills the v3 ignition-cycle peak fields while the HUD is not running.
 - A manually started HUD (over SSH) displayed live data on the full-screen layer and exited cleanly. The layer's render order returned to its original state.
 - OPTION → `HUD settings` works: Theme was switched Orange Red → Fighter Green → Orange Red, and Language was switched Chinese → English → Chinese. Each change was saved to `/var/local/data/EntryNav2Info/settings.txt`, and the HUD was started again with the new setting.
 - After starting the engine, the HUD continued to show live CDS data (engine running, RPM, torque and temperatures).
+- The self-drawn volume bar reads the AudioMaster volume status and was confirmed working on the car; the HUD stayed opaque and no iDrive screen was exposed.
 
-Not yet validated on the car:
+Remaining validation:
 
-- The new plugin-side ignition-cycle records (including persistence while the HUD is closed).
-- Revealing the native iDrive volume bar by temporarily dimming the HUD.
+- A full HUD close/reopen and next-ignition peak-reset check has not been repeated since the v3 install.
 
 ## Architecture
 
@@ -153,7 +157,7 @@ en2-hud  ──  wl_compositor + wl_shm + ivi_application
 
 - **Plugin**: C++98, built against the head unit's existing BMW framework libraries. It subscribes to 17 CDS properties and writes a versioned `En2State` structure to `/tmp/en2info.state`. The state is published with an odd/even sequence counter so readers can take consistent snapshots. The plugin also keeps the current ignition cycle's peak values (reset at an ignition off → on transition) so the HUD can be closed and reopened without losing them.
 - **HUD**: a small C program that reads the state file, draws 1280×480 ARGB8888 frames, and implements the Wayland wire protocol directly (no `libwayland` dependency). It creates an IVI surface and asks `LayerManagerControl` to place it on layer `0x80000000`. On exit it removes itself from the render order and hides the surface. The bundled HUD and plugin use state format version 3.
-- **OPTION and volume input**: the HUD loads the head unit's `libvmostclient.so.1` read-only and observes copies of the iDrive controller's OPTION push-button and the volume keys. Pressing OPTION makes the HUD exit so the native iDrive menu can be used. A volume key or audio knob press lowers the HUD surface opacity for 2.5 s (or briefly hides the surface if opacity is refused), exposing the original iDrive volume bar underneath.
+- **OPTION and volume input**: the HUD loads the head unit's `libvmostclient.so.1` read-only, observes the OPTION push-button (pressing it exits the HUD so the native iDrive menu can be used), and observes the AudioMaster `VisibleVolumeIndicator` (FBlock `0x20`, instance `0`, function `0xC08`) through read-only Get requests. Volume changes are drawn as a temporary theme-colored bar over the opaque HUD; no HMI screen is exposed.
 - **Settings**: the plugin's OPTION page writes `theme=` and `lang=` to `/var/local/data/EntryNav2Info/settings.txt`; the HUD reads those values at startup and selects the matching background and color palette.
 - **Rendering**: FreeType text, static backgrounds generated with Python/Pillow for both themes and languages, and a small font subset for the Chinese characters used by the HUD.
 - **UI**: single page; a refresh of roughly 5 frames per second is used while the HUD is active.

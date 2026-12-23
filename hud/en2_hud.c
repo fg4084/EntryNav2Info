@@ -13,7 +13,8 @@
  *   --assets DIR (default /opt/en2info), --state PATH (default /tmp/en2info.state)
  *   --lang zh|en (default: $EN2_LANG, then $ASSETS/lang, then zh)
  *   --theme orange|green (default: /var/local/data/EntryNav2Info/settings.txt, then orange)
- *   --settings PATH (persistent settings file), --no-vmost (do not watch OPTION/volume keys)
+ *   --settings PATH (persistent settings file), --no-vmost (do not watch OPTION/volume)
+ *   --volume-preview N (offline dump only: draw a test volume bar at N%)
  *   --duration SEC (0 = forever), --surface 0x... --layer 0x...
  */
 
@@ -745,6 +746,21 @@ static void draw_frame(uint32_t* fb, int have, const En2State* st) {
     draw_rpm(fb, s, &g_max);
 }
 
+static void draw_volume_overlay(uint32_t* fb, const En2Volume* v) {
+    if (!v || v->max <= v->min) return;
+    float frac = (float)(v->value - v->min) / (float)(v->max - v->min);
+    if (frac < 0) frac = 0;
+    if (frac > 1) frac = 1;
+    int x = 470, y = 414, w = 340, h = 50;
+    rounded_fill(fb, x, y, w, h, 9, COL_LINE);
+    rounded_fill(fb, x + 2, y + 2, w - 4, h - 4, 7, COL_PILL_BG);
+    /* ASCII label: the bundled Noto subset contains only the Chinese glyphs
+     * already used by the layout. */
+    draw_cn(fb, x + 14, y + 16, 14, COL_AMBER, 0, "VOLUME");
+    int lit = round_int(frac * 20.0f);
+    seg_bar(fb, x + 82, y + 20, w - 96, 12, 20, lit, 0, 0);
+}
+
 /* ------------------------------------------------------------------ Wayland / LayerManager (from surface_probe) */
 struct Wl {
     int fd;
@@ -1149,9 +1165,6 @@ static int ilm_simple(const char* fmt, ...) {
     char out[2048];
     return ilm_run(cmd, out, sizeof out);
 }
-static int ilm_set_surface_opacity(uint32_t surface, double opacity) {
-    return ilm_simple(" set surface 0x%x opacity %.2f 2>&1", surface, opacity);
-}
 static int ilm_wait_surface(uint32_t surface, struct Wl* w, int timeout_ms) {
     int waited = 0;
     while (waited < timeout_ms && !g_stop) {
@@ -1170,8 +1183,6 @@ static int ilm_attach_fullscreen(uint32_t surface, uint32_t layer) {
     uint32_t order[64];
     int n = 0;
     if (ilm_get_layer_order(layer, order, 64, &n) < 0) return -1;
-    /* Make sure a previous dim/peek did not leave this surface translucent. */
-    (void)ilm_set_surface_opacity(surface, 1.0);
     if (ilm_simple(" set surface 0x%x visibility 0 2>&1", surface) < 0) return -1;
     if (ilm_simple(" set surface 0x%x source region 0 0 %d %d 2>&1", surface, HUD_W, HUD_H) < 0) return -1;
     if (ilm_simple(" set surface 0x%x destination region 0 0 %d %d 2>&1", surface, HUD_W, HUD_H) < 0) return -1;
@@ -1278,6 +1289,7 @@ int main(int argc, char** argv) {
     int duration = 0;
     int lang_choice = -1;
     int theme_choice = -1;
+    int volume_preview = -1;
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--demo")) g_demo = 1;
         else if (!strcmp(argv[i], "--assets") && i + 1 < argc) snprintf(g_assets_dir, sizeof g_assets_dir, "%s", argv[++i]);
@@ -1300,6 +1312,7 @@ int main(int argc, char** argv) {
         }
         else if (!strcmp(argv[i], "--settings") && i + 1 < argc) g_settings_path = argv[++i];
         else if (!strcmp(argv[i], "--no-vmost")) g_use_vmost = 0;
+        else if (!strcmp(argv[i], "--volume-preview") && i + 1 < argc) volume_preview = atoi(argv[++i]);
         else { hlog("unknown argument %s", argv[i]); return 2; }
     }
     signal(SIGINT, on_signal);
@@ -1347,6 +1360,13 @@ int main(int argc, char** argv) {
         uint32_t* fb = (uint32_t*)malloc((size_t)HUD_W * HUD_H * 4);
         if (!fb) return 1;
         draw_frame(fb, have_state, &g_snap);
+        if (volume_preview >= 0) {
+            En2Volume pv;
+            pv.value = volume_preview;
+            pv.min = 0;
+            pv.max = 100;
+            draw_volume_overlay(fb, &pv);
+        }
         FILE* f = fopen(dump_path, "wb");
         if (!f) { hlog("cannot write %s", dump_path); free(fb); return 1; }
         fwrite(fb, 1, (size_t)HUD_W * HUD_H * 4, f);
@@ -1393,31 +1413,14 @@ int main(int argc, char** argv) {
 
     long start = now_ms();
     long next_frame = start;
-    int volume_peek = 0;
-    int volume_peek_mode = 0; /* 1 = surface dimmed, 2 = surface hidden */
-    long volume_peek_until = 0;
+    En2Volume volume = {0, 0, 0};
+    long volume_until = 0;
     while (!g_stop) {
-        long now_peek = now_ms();
-        if (en2_vmost_take_volume_key()) {
-            if (!volume_peek) {
-                if (ilm_set_surface_opacity(surface_id, 0.25) == 0) {
-                    volume_peek = 1;
-                    volume_peek_mode = 1;
-                } else if (ilm_simple(" set surface 0x%x visibility 0 2>&1", surface_id) == 0) {
-                    volume_peek = 1;
-                    volume_peek_mode = 2;
-                } else {
-                    hlog("cannot dim HUD for the native volume bar");
-                }
-            }
-            if (volume_peek) volume_peek_until = now_peek + 2500;
-        }
-        if (volume_peek && now_peek >= volume_peek_until) {
-            if (volume_peek_mode == 1) (void)ilm_set_surface_opacity(surface_id, 1.0);
-            else if (volume_peek_mode == 2) (void)ilm_simple(" set surface 0x%x visibility 1 2>&1", surface_id);
-            volume_peek = 0;
-            volume_peek_mode = 0;
-            volume_peek_until = 0;
+        long now_vol = now_ms();
+        En2Volume vol;
+        if (en2_vmost_take_volume(&vol)) {
+            volume = vol;
+            volume_until = now_vol + 1600;
         }
         if (duration > 0 && now_ms() - start >= (long)duration * 1000L) break;
         if (access("/tmp/en2info.stop", F_OK) == 0) break;
@@ -1436,6 +1439,7 @@ int main(int argc, char** argv) {
         if (bi < 0) { if (wl.error) break; continue; }
         uint32_t* fbuf = pixels + (size_t)HUD_W * HUD_H * (size_t)bi;
         draw_frame(fbuf, have_state, &g_snap);
+        if (volume_until > now_vol) draw_volume_overlay(fbuf, &volume);
         if (wl_present(&wl, bi) < 0) break;
         next_frame += 200;
         long now = now_ms();
@@ -1448,12 +1452,6 @@ int main(int argc, char** argv) {
                 remain -= step;
             }
         }
-    }
-    if (volume_peek) {
-        if (volume_peek_mode == 1) (void)ilm_set_surface_opacity(surface_id, 1.0);
-        else if (volume_peek_mode == 2) (void)ilm_simple(" set surface 0x%x visibility 1 2>&1", surface_id);
-        volume_peek = 0;
-        volume_peek_mode = 0;
     }
     ilm_detach(surface_id, layer_id);
     printf("HUD exit\n");
